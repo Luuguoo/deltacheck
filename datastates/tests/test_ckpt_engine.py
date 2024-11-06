@@ -1,6 +1,6 @@
 import torch
 import sys
-sys.path.append('/home/lg/datastates-llm/datastates/ckpt')
+sys.path.append('/home/lg/datastates/datastates/ckpt')
 from ckpt_engine import CkptEngine
 import time
 

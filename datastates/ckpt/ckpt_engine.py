@@ -3,7 +3,7 @@ import torch
 import time
 import sys
 import os
-sys.path.append('/home/lg/datastates-llm/datastates/utils')
+sys.path.append('/home/lg/datastates/datastates/utils')
 from datastates_logger import get_logger
 
 # Acts as a Python Interfact to manage the CPP checkpoint engine
