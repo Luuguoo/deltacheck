@@ -9,15 +9,21 @@ import pickle
 import json
 import ctypes
 import numpy as np
-from datastates.ckpt import CkptEngine
-from .helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
-from datastates.utils import get_logger
+sys.path.append('/home/lg/datastates-llm/datastates/ckpt')
+from ckpt_engine import CkptEngine
+# sys.path.append('/home/lg/datastates-llm/datastates/llm')
+# from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
+sys.path.append('/home/lg/datastates-llm/datastates/utils')
+from datastates_logger import get_logger
 
 SIZE_UINT64 = ctypes.sizeof(ctypes.c_uint64)
 KEY_SEPARATOR = "|"
 
 class Checkpointing:
     def __init__(self, runtime_config={}, rank=0) -> None:
+        #sys.path.append('/home/lg/datastates-llm/datastates/llm')
+        from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
+        self.executor = None # 初始化 executor
         try:
             if not torch.cuda.is_available():
                 raise RuntimeError("[DataStates.llm] CUDA is not available. Make sure CUDA drivers are installed and GPU is accessible.")
@@ -38,6 +44,8 @@ class Checkpointing:
 
     def save_background(self, state_dict: Union[dict, OrderedDict], path: str):
         try:
+            #sys.path.append('/home/lg/datastates-llm/datastates/llm')
+            from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             header = {}
             async_copies = {}
@@ -118,6 +126,8 @@ class Checkpointing:
             
     def load(self, path: str, map_location=None):
         try:
+            #sys.path.append('/home/lg/datastates-llm/datastates/llm')
+            from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             f = open(path, 'rb')
             f.seek(0)
@@ -183,4 +193,5 @@ class Checkpointing:
         return 
     
     def __del__(self):
-        self.executor.shutdown(True)
+        if self.executor:
+            self.executor.shutdown(True)

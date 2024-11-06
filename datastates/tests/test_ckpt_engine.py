@@ -1,5 +1,7 @@
 import torch
-from datastates.ckpt import CkptEngine
+import sys
+sys.path.append('/home/lg/datastates-llm/datastates/ckpt')
+from ckpt_engine import CkptEngine
 import time
 
 def test_ckpt_engine():
