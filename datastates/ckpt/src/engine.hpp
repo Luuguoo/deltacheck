@@ -9,7 +9,7 @@
 
 namespace py = pybind11;
 
-static volatile uint64_t local_uid = 1;
+static volatile uint64_t local_uid = 1; // 定义全局变量 `local_uid`，用于生成每个张量的唯一标识符
 class datastates_llm_t {
     host_tier_t* host_tier;
     gpu_tier_t* gpu_tier;

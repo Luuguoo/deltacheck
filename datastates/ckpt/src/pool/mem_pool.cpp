@@ -1,5 +1,5 @@
 #include "mem_pool.hpp"
-
+// 构造函数初始化内存池
 mem_pool_t::mem_pool_t(char* start_ptr, size_t total_size, int rank): start_ptr_(start_ptr), 
     total_size_(total_size), rank_(rank) {
     try {
@@ -12,7 +12,7 @@ mem_pool_t::mem_pool_t(char* start_ptr, size_t total_size, int rank): start_ptr_
         FATAL("Exception caught in memory pool constructor." << e.what());
     }
 }
-
+// 析构函数，执行清理和资源释放工作
 mem_pool_t::~mem_pool_t() {
     try {
         is_active = false;
@@ -31,8 +31,8 @@ size_t mem_pool_t::get_free_size() {
 size_t mem_pool_t::get_capacity() {
     return total_size_;
 }
-
-void mem_pool_t::assign_(mem_region_t* m) {
+// 实际分配内存
+void mem_pool_t::assign_(mem_region_t* m) { 
     try {
         if (head_+m->size > total_size_) 
             FATAL("Exception in assign: exceeding total memory size");
@@ -48,8 +48,8 @@ void mem_pool_t::assign_(mem_region_t* m) {
         FATAL("Exception caught in assign_." << e.what());
     }
 }
-
-void mem_pool_t::allocate(mem_region_t* m) {
+// 分配内存块，使用循环缓冲区方法
+void mem_pool_t::allocate(mem_region_t* m) {    
     try {
         if (m->size > total_size_) 
             FATAL("[" << rank_ << "]" <<"Cannot allocate size " << m->size << " larger than the pool of " << total_size_);
@@ -66,18 +66,18 @@ void mem_pool_t::allocate(mem_region_t* m) {
             tail_ = head_ = 0;
         if (tail_ <= head_) {
             if (total_size_ - head_ >= m->size)
-                // The gap at the end of the buffer is enough to hold the incoming data.
+                // 缓冲区末尾的空隙足够容纳新数据
                 assign_(m);
             else
-                // Simplify the design: cannot partially write in the last parts of circular buffer, start from 0.
+                // 不允许在循环缓冲区的末尾部分进行部分写入，从位置 0 开始写入。
                 head_ = 0;
         } 
         if (m->ptr == nullptr) {
-            // tail_ > head_ when we start writing from head_=0.
+            // 当head_=0开始写入时，tail_ 会大于 head_
             while(((tail_ > head_) && (tail_ - head_ < m->size)) && is_active) {
                 mem_cv_.wait(mem_lock_);
             }
-            // Happens when deallocate function resets the tail pointer to 0 when tail+dealloc_size > max_buffer_cap
+            // 当 deallocate 函数将 tail 指针重置为 0（即 tail + dealloc_size > max_buffer_cap）时发生。
             if (tail_ <= head_) {
                 mem_lock_.unlock();
                 mem_cv_.notify_all();
@@ -97,7 +97,7 @@ void mem_pool_t::allocate(mem_region_t* m) {
         FATAL("Exception caught in allocate function." << e.what());
     }
 }
-
+// 释放内存块
 void mem_pool_t::deallocate(mem_region_t* m) {
     try {
         if (get_capacity() <= 0 || alloc_map_.find(m->uid) == alloc_map_.end())
@@ -129,7 +129,7 @@ void mem_pool_t::deallocate(mem_region_t* m) {
         FATAL("Exception caught in deallocate operation ." << e.what());
     }
 }
-
+// 打印 mem_pool_t 对象的当前状态
 void mem_pool_t::print_trace_() {
     try {
         DBG("===================================================");

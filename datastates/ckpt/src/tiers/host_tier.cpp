@@ -12,14 +12,14 @@ host_tier_t::host_tier_t(int gpu_id, unsigned int num_threads, size_t total_size
     fetch_thread_.detach();
     DBG("Started flush and fetch threads_ on Host tier for GPU: " << gpu_id);
 }
-
+// 从CPU内存刷新到存储层中
 void host_tier_t::flush(mem_region_t *src) {
     assert((successor_tier_ != nullptr) && "[HOST_TIER] Successor tier is not set.");
     assert((src->curr_tier_type == HOST_PINNED_TIER) && "[HOST_TIER] Source to flush from should be a host memory type.");
     assert((successor_tier_->tier_type == FILE_TIER) && "[HOST_TIER] Only flush from host to file supported.");
     flush_q.push(src);
 }
-
+// 从存储层中获取数据到CPU内存中
 void host_tier_t::fetch(mem_region_t *src) {
     // assert((successor_tier_ != nullptr) && "[HOST_TIER] Successor tier is not set.");
     // assert((src->curr_tier_type == FILE_TIER) && "[HOST_TIER] Only fetch from file to host supported.");
@@ -31,7 +31,7 @@ void host_tier_t::wait_for_completion() {
     DBG("Going to invoke flush_q.wait_for_completeion()");
     flush_q.wait_for_completion();
 };
-
+// 刷新线程的实现,负责将主机内存的数据写入磁盘文件。
 void host_tier_t::flush_io_() {
     checkCuda(cudaSetDevice(gpu_id_));
     while(is_active) {
@@ -59,7 +59,7 @@ void host_tier_t::flush_io_() {
         }
     }
 }
-
+// 获取线程的实现,负责从磁盘文件读取数据到主机内存。
 void host_tier_t::fetch_io_() {
     checkCuda(cudaSetDevice(gpu_id_));
     while(is_active) {

@@ -3,7 +3,7 @@
 
 #include "base_tier.hpp"
 #include <cuda_runtime.h>
-
+// gpu_tier_t 类，表示一个 GPU 层，继承自 base_tier_t
 class gpu_tier_t : public base_tier_t {
     char* start_ptr_ = nullptr;
     atomic_queue_t flush_q;
@@ -18,10 +18,10 @@ public:
         flush_q.set_inactive();
         fetch_q.set_inactive();
     };
-    void flush(mem_region_t* m);
-    void fetch(mem_region_t* m);
-    void flush_io_();
-    void fetch_io_();
+    void flush(mem_region_t* m);   // 将内存区域从 GPU 刷新到固定主机内存
+    void fetch(mem_region_t* m);   // 从固定主机内存获取数据到 GPU
+    void flush_io_();   // 执行实际的刷新 I/O 操作
+    void fetch_io_();   // 执行实际的获取 I/O 操作
     void wait_for_completion();
 };
 

@@ -5,35 +5,36 @@ datastates_llm_t::datastates_llm_t(size_t host_cache_size, int gpu_id_, int rank
         DBG("DataStates initing: GPU: " << gpu_id << ", host cache (MB): " << (host_cache_size >> 20));
         checkCuda(cudaSetDevice(gpu_id));
         is_active = true;
-        int num_threads = 1;    // For initial prototype, set number of threads=1
-        size_t gpu_cache = 0;   // For initial prototype, assume no GPU memory available for checkpointing.
+        int num_threads = 1;    // 初始原型中，设置线程数量为 1
+        size_t gpu_cache = 0;   // 初始假设 GPU 内存不足以用于 checkpoint
         host_tier = new host_tier_t(gpu_id, num_threads, host_cache_size);
         gpu_tier = new gpu_tier_t(gpu_id, num_threads, gpu_cache);
-        gpu_tier->set_successor_tier(host_tier);
+        gpu_tier->set_successor_tier(host_tier);    // 设置 GPU 层的后续存储层为主机层
         
     } catch(std::exception& e) {
         FATAL("Standard exception caught in datastates init: " << e.what());
     }
 }
-
+// 保存（检查点）张量到磁盘或CPU内存
 void datastates_llm_t::ckpt_tensor(int version, const torch::Tensor &t, const std::uint64_t size, const std::uint64_t file_offset, std::string path) {
     try {
-        uint64_t uid = local_uid++;
+        uint64_t uid = local_uid++; // 为每个张量分配唯一 ID
         DBG("Going to checkpoint tensor of UID " << uid << " and size " << size << " at offset " << file_offset);
-        if (t.device().is_cuda()) {
+        if (t.device().is_cuda()) { // 检查张量是否位于 GPU
             assert((t.device().is_cuda() && t.device().index() == gpu_id) && "Tensor not on the same GPU as ckpt engine");
             mem_region_t* m = new mem_region_t(version, uid, static_cast<char *>(t.data_ptr()), size, file_offset, path, GPU_TIER);
-            gpu_tier->flush(m);
+            gpu_tier->flush(m); // 将 GPU 张量数据刷新到主机层
             return;
         } 
+        // 如果张量位于CPU内存，创建对应的内存区域
         mem_region_t* m = new mem_region_t(version, uid, static_cast<char *>(t.data_ptr()), size, file_offset, path, HOST_PINNED_TIER);
-        host_tier->flush(m);
+        host_tier->flush(m); // 将数据刷新到磁盘
         return;
     } catch (std::exception &e) {
         FATAL("Exception caught in ckpt_tensor." << e.what());
     }
 }
-
+// 从磁盘或CPU内存恢复张量
 void datastates_llm_t::restore_tensor(int version, const torch::Tensor &t, const std::uint64_t size, const std::uint64_t file_offset, std::string path) {
     try {
         if (t.device().is_cuda()) 
@@ -41,13 +42,13 @@ void datastates_llm_t::restore_tensor(int version, const torch::Tensor &t, const
         uint64_t uid = local_uid++;
         DBG("Going to restore from " << path << " tensor of size " << size << " at file offset " << file_offset);
         mem_region_t* m = new mem_region_t(version, uid, static_cast<char *>(t.data_ptr()), size, file_offset, path, HOST_PINNED_TIER);
-        host_tier->fetch(m);
+        host_tier->fetch(m);   // 从磁盘中获取数据到CPU内存
         return;
     } catch (std::exception &e) {
         FATAL("Exception caught in ckpt_tensor." << e.what());
     }
 }
-
+// 等待GPU->CPU传输完成
 void datastates_llm_t::wait() {
     try {
         gpu_tier->wait_for_completion();

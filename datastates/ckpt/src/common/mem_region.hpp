@@ -5,7 +5,7 @@
 #include <deque>
 #include "defs.hpp"
 
-
+// 定义内存区域结构体，包含各种内存相关的元数据
 struct mem_region_t {
     const int           version;            // Checkpoint version.
     const uint64_t      uid;                // Unique memory region identifier.

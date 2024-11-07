@@ -5,16 +5,15 @@
 #include "pool/mem_pool.hpp"
 #include <thread>
 
-
+// 定义内存层的基类
 class base_tier_t {
 protected:
-    // We keep a separate GPU ID because even for host-memory, we need to first `cudaSetDevice` 
-    // to map pinned-host memory to a given GPU ID, otherwise the CUDA context for this host-tier will
-    // be generated on GPU-0
+    // 使用单独的 GPU ID，因为即使是主机内存（host-memory），也需要先调用 cudaSetDevice
+    // 将固定的主机内存映射到给定的 GPU ID，否则该层的 CUDA 上下文会被默认创建在 GPU-0
     int gpu_id_ = -1;
     unsigned int num_threads_ = 0;
     size_t total_size_ = 0;
-    base_tier_t* successor_tier_ = nullptr;
+    base_tier_t* successor_tier_ = nullptr; // 指向下一级内存层的指针，支持多级内存层次结构
     std::thread flush_thread_;
     std::thread fetch_thread_;
     std::atomic<bool> is_active{true};

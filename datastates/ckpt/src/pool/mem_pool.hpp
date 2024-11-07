@@ -13,7 +13,7 @@
 #include "common/utils.hpp"
 
 class mem_pool_t {
-    char* start_ptr_ = nullptr;
+    char* start_ptr_ = nullptr; //内存池起始指针
     std::atomic<size_t> total_size_{0};
     std::atomic<size_t> curr_size_{0};
     std::atomic<size_t> head_{0};
