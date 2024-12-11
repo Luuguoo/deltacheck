@@ -27,13 +27,13 @@ class Checkpointing:
         try:
             if not torch.cuda.is_available():
                 raise RuntimeError("[DataStates.llm] CUDA is not available. Make sure CUDA drivers are installed and GPU is accessible.")
-            
+            # 初始化各个配置项
             self.rank           = int(rank)
             datastates_config   = parse_config(runtime_config)
             host_cache_size     = int(datastates_config[HOST_CACHE_SIZE]*(1<<30))       # From GB to Bytes
             cuda_device         = int(torch.cuda.current_device())
             concurrent_parser_threads = int(datastates_config[CKPT_PARSER_THREADS])
-            self.ckpt_engine = CkptEngine(host_cache_size, cuda_device, self.rank)   
+            self.ckpt_engine = CkptEngine(host_cache_size, cuda_device, self.rank)  # 初始化检查点引擎   
             self.executor = ThreadPoolExecutor(max_workers=concurrent_parser_threads)
             self.logger = get_logger(__name__)
             self.last_ckpt_version = -1
@@ -42,15 +42,17 @@ class Checkpointing:
             print(f"[DataStates.llm][ERROR] Got exception during DataStates init {exc}")
             sys.exit(-1)
 
+    # 后台保存检查点
     def save_background(self, state_dict: Union[dict, OrderedDict], path: str):
         try:
             #sys.path.append('/home/lg/datastates-llm/datastates/llm')
             from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
-            header = {}
-            async_copies = {}
+            header = {}    # 保存元数据
+            async_copies = {}   # 用于异步保存的张量信息
             _start_tensor_offset = 0
             _end_tensor_offset = 0
+            # 解析状态字典
             def _parse_state(key, data):
                 nonlocal _start_tensor_offset, _end_tensor_offset
                 try:
@@ -58,7 +60,7 @@ class Checkpointing:
                         tensor_size = data.numel()*data.element_size()
                         _end_tensor_offset += tensor_size
                         header[key] = {
-                            "dtype": str(data.dtype),                       # JSON cannot stringify torch.Size() type
+                            "dtype": str(data.dtype),                       # JSON 无法将 torch.Size() 类型序列化为字符串
                             "shape": tuple(data.shape),
                             "data_offsets": [_start_tensor_offset, _end_tensor_offset],
                         }
@@ -90,10 +92,10 @@ class Checkpointing:
             _end_tensor_offset += len(lean_state_dict)
             header.update({"datastates_metadata": {"data_offsets": [_start_tensor_offset, _end_tensor_offset]}})
             header = json.dumps(header).encode("utf-8")
-            header_size = len(header).to_bytes(SIZE_UINT64, 'little')   # Force the header size to take 8 bytes
+            header_size = len(header).to_bytes(SIZE_UINT64, 'little')   # 强制头大小为8字节
             metadata_size = len(header_size) + len(header)
             
-            # Launch Async copies
+            # 启动异步复制
             async_ckpt_list = []
             for _, v in async_copies.items():
                 v["file_offset"] += metadata_size
@@ -104,7 +106,7 @@ class Checkpointing:
                 f.seek(0)
                 f.write(header_size)
                 f.write(header)
-                # Write the lean state dict towards the end of the file.
+                # 将精简后的状态字典写入文件的末尾
                 f.seek(_start_tensor_offset+metadata_size)
                 f.write(lean_state_dict)           
             
@@ -113,6 +115,7 @@ class Checkpointing:
             self.logger.error(f"[DataStates.llm][ERROR] From DataStates save_background, generated exception: {exc}")
             sys.exit(-1)
 
+    # 保存检查点
     def save(self, state_dict, path: str):
         try:
             if not isinstance(state_dict, (dict, OrderedDict)):
@@ -123,7 +126,8 @@ class Checkpointing:
         except Exception as exc:
             self.logger.error(f"[DataStates.llm][ERROR] Could not save {path}, exception: {exc}, data: {state_dict}")
             sys.exit(-1)
-            
+
+    # 加载检查点         
     def load(self, path: str, map_location=None):
         try:
             #sys.path.append('/home/lg/datastates-llm/datastates/llm')
@@ -176,12 +180,13 @@ class Checkpointing:
             self.logger.error(f"[DataStates.llm][ERROR] Could not load {path}, exception: {exc}")
             sys.exit(-1)
 
+    # 提交检查点
     def commit(self, tag):
         self.wait()
         self.logger.info(f"[DataStates.llm] Checkpoint {tag} is ready now!")
         self.last_ckpt_version += 1
         return True
-
+    # 等待所有检查点保存完成
     def wait(self):
         try:
             t = time.time()

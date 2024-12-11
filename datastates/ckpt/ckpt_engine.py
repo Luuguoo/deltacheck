@@ -6,7 +6,7 @@ import os
 sys.path.append('/home/lg/datastates/datastates/utils')
 from datastates_logger import get_logger
 
-# Acts as a Python Interfact to manage the CPP checkpoint engine
+# CkptEngine 类，用于管理一个 C++ 端实现的检查点引擎
 class CkptEngine:
     def __init__(self, host_cache_size, gpu_device_id, rank) -> None:
         try:
@@ -17,8 +17,8 @@ class CkptEngine:
             print(f"[DataStates.ckpt][ERROR] Got exception during DataStates init {exc}")
             sys.exit(-1)
 
-    # This function accepts a list of tuples containing tensors to checkpoint.
-    # Each tuple contains: version, torch.Tensor, file offset, and path
+    # 该函数接收一个包含待检查点张量的元组列表。
+    # 每个元组包含：版本号（version）、torch.Tensor 对象、文件偏移量（file offset）和路径（path）
     def async_save(self, tensors: list[tuple[int, torch.Tensor, int, str]]):
         try:
             for t in tensors:
@@ -29,7 +29,7 @@ class CkptEngine:
         except Exception as exc:
             self.logger.error(f"[DataStates.ckpt][ERROR][async_save] {exc}")
             sys.exit(-1)
-
+    # 从文件系统加载张量列表
     def load(self, tensors: list[tuple[int, torch.Tensor, int, str]]):
         try:
             for t in tensors:

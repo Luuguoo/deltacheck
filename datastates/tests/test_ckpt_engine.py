@@ -6,6 +6,7 @@ import time
 
 def test_ckpt_engine():
     print(f"Going to initalize datastates engine...")
+    # 初始化检查点引擎，设置主机缓存大小、GPU设备ID和rank
     ckpt_engine = CkptEngine(host_cache_size=(2 << 30), gpu_device_id=0, rank=0)
     device = torch.device("cpu")    
     if torch.cuda.is_available():
@@ -23,7 +24,7 @@ def test_ckpt_engine():
     file_offset = 0
     version = 1
     tensors = [
-        (version, tensor1, file_offset, ckpt_path),
+        (version, tensor1, file_offset, ckpt_path), # 张量1的检查点信息
         (version, tensor2, file_offset+tensor_bytes, ckpt_path),
     ]
 
@@ -36,7 +37,7 @@ def test_ckpt_engine():
     rec_tensor1 = tensor1.clone().zero_().cpu()
     rec_tensor2 = tensor2.clone().zero_().cpu()
     rec_tensors = [
-        (version, rec_tensor1, file_offset, ckpt_path),
+        (version, rec_tensor1, file_offset, ckpt_path), # 重新加载张量1
         (version, rec_tensor2, file_offset+tensor_bytes, ckpt_path),
     ]
     ckpt_engine.load(rec_tensors)

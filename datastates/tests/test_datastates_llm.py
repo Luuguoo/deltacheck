@@ -5,11 +5,9 @@ from checkpointing import Checkpointing
 import numpy as np
 import time
 
-# We need to test the way deepspeed checkpointing config is setup
-# The DeepSpeed config, along with other params such as 
-# 'zero_optimization_stage', 'pipeline_parallel' 'tensor_parallel' etc.
-# From there, we need datastate_config, which has config
-# ['host_cache_size'] attribute.
+# 我们需要测试DeepSpeed检查点配置的设置方式
+# DeepSpeed配置与其他参数，例如'zero_optimization_stage'，'pipeline_parallel'，'tensor_parallel'等一起。
+# 从中我们需要datastate_config，它具有配置['host_cache_size']属性。
 
 class DeepSpeedConfig:
     def __init__(self):
@@ -27,6 +25,7 @@ class DeepSpeedConfig:
 def test_datastates():
     deepspeed_config = DeepSpeedConfig()
     print(f"Going to initalize datastates engine...")
+    # 初始化检查点引擎，传入DeepSpeed配置和rank参数
     ckpt_engine = Checkpointing(runtime_config=deepspeed_config, rank=0)
     device = torch.device("cpu")    
     if torch.cuda.is_available():
@@ -66,5 +65,3 @@ def test_datastates():
     
 if __name__ == "__main__":
     test_datastates()
-
-
