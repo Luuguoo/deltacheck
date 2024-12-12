@@ -5,4 +5,4 @@ __pycache__
 */build/
 */*.egg-info
 */__pycache__
-
+training_example/alexnet/checkpoints/
