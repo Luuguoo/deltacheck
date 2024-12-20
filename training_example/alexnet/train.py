@@ -14,7 +14,9 @@ from torchvision.models import vgg19
 import deepspeed
 from deepspeed.pipe import PipelineModule
 from deepspeed.utils import RepeatingLoader
+import time
 
+import logging
 
 def cifar_trainset(local_rank, dl_path='/tmp/cifar10-data'):
     transform = transforms.Compose([
@@ -24,10 +26,26 @@ def cifar_trainset(local_rank, dl_path='/tmp/cifar10-data'):
         transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
     ])
 
+    # 确保只在分布式环境下使用 barrier
+    if dist.is_initialized():
+        # 确保只有一个 rank 下载数据
+        dist.barrier()
+        if local_rank != 0:
+            dist.barrier()
+                                                        
+    trainset = torchvision.datasets.CIFAR10(root=dl_path,
+                                            train=True,
+                                            download=True,
+                                            transform=transform)
+    if dist.is_initialized() and local_rank == 0:
+        dist.barrier()
+                        
+    return trainset
+
     # Ensure only one rank downloads.
     # Note: if the download path is not on a shared filesytem, remove the semaphore
     # and switch to args.local_rank
-    dist.barrier()
+    '''dist.barrier()
     if local_rank != 0:
         dist.barrier()
     trainset = torchvision.datasets.CIFAR10(root=dl_path,
@@ -37,7 +55,7 @@ def cifar_trainset(local_rank, dl_path='/tmp/cifar10-data'):
     if local_rank == 0:
         dist.barrier()
     return trainset
-
+'''
 
 def get_args():
     parser = argparse.ArgumentParser(description='CIFAR')
@@ -116,7 +134,6 @@ def join_layers(vision_model):
     ]
     return layers
 
-
 def train_pipe(args, part='parameters'):
     torch.manual_seed(args.seed)
     deepspeed.runtime.utils.set_random_seed(args.seed)
@@ -124,6 +141,52 @@ def train_pipe(args, part='parameters'):
     #
     # Build the model
     #
+    
+    step_num = 1
+
+    # 配置日志
+    logging.basicConfig(level=logging.DEBUG)
+    logger = logging.getLogger(__name__)
+    
+    # 保存每一层的调用状态
+    layer_called_flag = {}
+
+    save_counter = {device_id: 0 for device_id in range(torch.cuda.device_count())}
+    # 钩子函数
+    def save_checkpoint_hook(module,grad_input,grad_output):
+        try:
+            # 仅在全局步数条件满足时执行
+            if engine.global_steps % 10 == 0:
+                # 检查当前层是否已经被调用过
+                if not layer_called_flag.get(id(module), False):
+                    layer_called_flag[id(module)] = True  # 标记当前层为已调用
+                    # 克隆 grad_output，避免修改视图张量
+                    grad_output = tuple(tensor.clone() if tensor is not None else None for tensor in grad_output)
+                    device_id = torch.cuda.current_device()
+                    save_counter[device_id] += 1 #保存次数
+            
+            
+
+                    if engine.global_steps % 10 == 0:  # 每 10 次保存一次
+                        print(f"进入检查点保存，迭代次数为{engine.global_steps}")
+                        start_time = time.perf_counter()
+                        logger.debug(f"[Hook] 准备在设备 {device_id} 上保存{module.__class__.__name__}层的检查点")
+                        engine.save_checkpoint('./checkpoints/layer_ckpt2/', tag=f'{save_counter[device_id]}_device_{device_id}_layer_{module.__class__.__name__}')
+                        state = layer.state_dict()
+                        print(f"Layer: {module.__class__.__name__}, State Dict Keys: {list(state.keys())}")  # 打印 keys
+                        #torch.save(state,f'./checkpoints/layer_ckpt/layer_{module.__class__.__name__}_state_save_{save_counter[device_id]}.pth')  # 保存到文件
+
+                        logger.debug(f"[hook] Rank{args.local_rank} 已在设备 {device_id} 上启动检查点保存{module.__class__.__name__}层")
+                        print(f"[Hook] Checkpoint save completed in {time.perf_counter() - start_time:.2f} seconds on Device {device_id}")
+        except Exception as e:
+            print(f"checkpoint save error:{e}")
+
+        return None
+
+    # 重置每一层的调用状态
+    def reset_layer_called_flag():
+        for key in layer_called_flag:
+            layer_called_flag[key] = False
 
     # VGG also works :-)
     #net = vgg19(num_classes=10)
@@ -133,6 +196,19 @@ def train_pipe(args, part='parameters'):
                          num_stages=args.pipeline_parallel_size,
                          partition_method=part,
                          activation_checkpoint_interval=0)
+
+    # 替换 inplace 操作
+    for layer in net.modules():
+        if isinstance(layer, torch.nn.ReLU):
+            layer.inplace = False
+
+    # 遍历模型的每一层，注册反向传播钩子
+    for layer in net.modules():
+        if isinstance(layer, torch.nn.Module) and len(list(layer.children())) == 0:  # 叶子模块
+            layer_called_flag[id(layer)] = False  # 初始化每一层的状态
+            print(f"Registering hook for layer: {layer.__class__.__name__}")
+            layer.register_full_backward_hook(save_checkpoint_hook)
+
 
     trainset = cifar_trainset(args.local_rank)
 
@@ -147,12 +223,13 @@ def train_pipe(args, part='parameters'):
 
 
     for step in range(args.steps):
+        reset_layer_called_flag()  # 在每次迭代前重置调用状态
         loss = engine.train_batch()
+        print(f"step:{step}, global_steps:{engine.global_steps}")
 
         # 保存检查点
         if step % 100 == 0:
-            engine.save_checkpoint('./checkpoints',tag=f'step_{step}')
-
+            engine.save_checkpoint('./checkpoints',tag=f'step_{engine.global_steps}')
 
 if __name__ == '__main__':
     args = get_args()
