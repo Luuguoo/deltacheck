@@ -142,7 +142,7 @@ def train_pipe(args, part='parameters'):
     # Build the model
     #
     
-    step_num = 1
+    device_id = torch.cuda.current_device()
 
     # 配置日志
     logging.basicConfig(level=logging.DEBUG)
@@ -155,29 +155,46 @@ def train_pipe(args, part='parameters'):
     # 钩子函数
     def save_checkpoint_hook(module,grad_input,grad_output):
         try:
+            #device_id = torch.cuda.current_device()
             # 仅在全局步数条件满足时执行
             if engine.global_steps % 10 == 0:
                 # 检查当前层是否已经被调用过
                 if not layer_called_flag.get(id(module), False):
+                    print(f"global_steps:{engine.global_steps}")
+                    print("--------------------------------------------------------------------------------")
+                    print(f"进入检查点保存，迭代次数为{engine.global_steps}")
+                    start_time = time.perf_counter()
+                    logger.debug(f"[Hook] 准备在设备 {device_id} 上保存{module.__class__.__name__}层的检查点")
                     layer_called_flag[id(module)] = True  # 标记当前层为已调用
+    
+                    save_counter[device_id] += 1 #保存次数
+
                     # 克隆 grad_output，避免修改视图张量
                     grad_output = tuple(tensor.clone() if tensor is not None else None for tensor in grad_output)
-                    device_id = torch.cuda.current_device()
-                    save_counter[device_id] += 1 #保存次数
-            
-            
+                    #device_id = torch.cuda.current_device()
+                    #save_counter[device_id] += 1 #保存次数
+                    
+                    # 保存参数和梯度
+                    state = layer.state_dict()
+                    grad_state = {name: grad.clone().detach() for name, grad in zip(state.keys(), grad_output) if grad is not None}
+                    
+                    # 创建保存目录
+                    layer_save_dir = f'./checkpoints/layer_ckpt/global_step_{engine.global_steps}'
+                    os.makedirs(layer_save_dir, exist_ok=True)
+                    
+                    # 保存参数和梯度
+                    torch.save(state, f'{layer_save_dir}/state_Rank{args.local_rank}_device{device_id}_{save_counter[device_id]}_layer_{module.__class__.__name__}.pth')
+                    torch.save(grad_state, f'{layer_save_dir}/grads_Rank{args.local_rank}_device_{device_id}_{save_counter[device_id]}_layer_{module.__class__.__name__}.pth')
+                    # datastates checkpoint   
+                    #engine.save_checkpoint('./checkpoints/layer_ckpt2/', tag=f'{save_counter[device_id]}_device_{device_id}_layer_{module.__class__.__name__}')
+                    
+                    # torch checkpoint
+                    #state = layer.state_dict()
+                    #print(f"Layer: {module.__class__.__name__}, State Dict Keys: {list(state.keys())}")  # 打印 keys
+                    #torch.save(state,f'./checkpoints/layer_ckpt/layer_{module.__class__.__name__}_state_save_{save_counter[device_id]}.pth')  # 保存到文件
 
-                    if engine.global_steps % 10 == 0:  # 每 10 次保存一次
-                        print(f"进入检查点保存，迭代次数为{engine.global_steps}")
-                        start_time = time.perf_counter()
-                        logger.debug(f"[Hook] 准备在设备 {device_id} 上保存{module.__class__.__name__}层的检查点")
-                        engine.save_checkpoint('./checkpoints/layer_ckpt2/', tag=f'{save_counter[device_id]}_device_{device_id}_layer_{module.__class__.__name__}')
-                        state = layer.state_dict()
-                        print(f"Layer: {module.__class__.__name__}, State Dict Keys: {list(state.keys())}")  # 打印 keys
-                        #torch.save(state,f'./checkpoints/layer_ckpt/layer_{module.__class__.__name__}_state_save_{save_counter[device_id]}.pth')  # 保存到文件
-
-                        logger.debug(f"[hook] Rank{args.local_rank} 已在设备 {device_id} 上启动检查点保存{module.__class__.__name__}层")
-                        print(f"[Hook] Checkpoint save completed in {time.perf_counter() - start_time:.2f} seconds on Device {device_id}")
+                    logger.debug(f"[hook] Rank{args.local_rank} 已在设备 {device_id} 上启动检查点保存{module.__class__.__name__}层")
+                    print(f"[Hook] Checkpoint save completed in {time.perf_counter() - start_time:.2f} seconds on Device {device_id}")
         except Exception as e:
             print(f"checkpoint save error:{e}")
 
@@ -221,15 +238,30 @@ def train_pipe(args, part='parameters'):
     # 打印当前阶段的设备信息
     print(f"Stage {net.stage_id} is running on device {torch.cuda.current_device()}")
 
-
+    # 训练循环
     for step in range(args.steps):
         reset_layer_called_flag()  # 在每次迭代前重置调用状态
         loss = engine.train_batch()
         print(f"step:{step}, global_steps:{engine.global_steps}")
+        
+        # 每 10 次迭代保存所有内容
+        if step % 10 == 0:
+            # 保存优化器状态
+            optimizer_state = engine.optimizer.state_dict()
+            scheduler_state = engine.lr_scheduler.state_dict() if engine.lr_scheduler else None
+            checkpoint_dir = f'./checkpoints/layer_ckpt/global_step_{step}'
+            os.makedirs(checkpoint_dir, exist_ok=True)
 
-        # 保存检查点
+            # 保存优化器和调度器状态
+            torch.save(optimizer_state, f'{checkpoint_dir}/optimizer_state_Rank{args.local_rank}_device{device_id}_{step}.pth')
+            if scheduler_state:
+                torch.save(scheduler_state, f'{checkpoint_dir}/scheduler_state_Rank{args.local_rank}_device{device_id}_{step}.pth')
+
+            print(f"[Checkpoint] Optimizer and scheduler state saved for step {step}")        
+        '''# datastates保存检查点
         if step % 100 == 0:
             engine.save_checkpoint('./checkpoints',tag=f'step_{engine.global_steps}')
+        '''
 
 if __name__ == '__main__':
     args = get_args()
