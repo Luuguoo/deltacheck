@@ -310,7 +310,9 @@ def train_pipe(args, part='parameters'):
     for step in range(args.steps):
         # 从检查点文件出加载训练
         load_checkpoints(args, engine, net, ckpt_dir, 10)
-        reset_layer_called_flag()  # 在每次迭代前重置调用状态
+
+        # 在每次迭代前重置调用状态
+        reset_layer_called_flag()  
         loss = engine.train_batch()
         print(f"step:{step}, steps:{args.steps},global_steps:{engine.global_steps}")
         
