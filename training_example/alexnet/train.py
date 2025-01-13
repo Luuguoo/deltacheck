@@ -303,12 +303,11 @@ def train_pipe(args, part='parameters'):
     
     # 打印当前阶段的设备信息
     print(f"Stage {net.stage_id} is running on device {torch.cuda.current_device()}")
-
     ckpt_dir = f'./checkpoints/layer_ckpt/'
 
     # 训练循环
     for step in range(args.steps):
-        # 从检查点文件出加载训练
+        # 从检查点文件加载训练
         load_checkpoints(args, engine, net, ckpt_dir, 10)
 
         # 在每次迭代前重置调用状态
@@ -316,7 +315,7 @@ def train_pipe(args, part='parameters'):
         loss = engine.train_batch()
         print(f"step:{step}, steps:{args.steps},global_steps:{engine.global_steps}")
         
-        # 每 10 次迭代保存所有内容
+        # 每 10 次迭代保存检查点
         if step % 10 == 0:
             # 保存优化器状态
             optimizer_state = engine.optimizer.state_dict()

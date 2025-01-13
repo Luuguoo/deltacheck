@@ -106,7 +106,6 @@ def train_base(args):
                 print(f'step: {step:3d} / {args.steps:3d} loss: {loss}')
 
 
-
 def join_layers(vision_model):
     layers = [
         *vision_model.features,
