@@ -15,6 +15,7 @@ import deepspeed
 from deepspeed.pipe import PipelineModule
 from deepspeed.utils import RepeatingLoader
 
+import time
 
 def cifar_trainset(local_rank, dl_path='/tmp/cifar10-data'):
     transform = transforms.Compose([
@@ -117,6 +118,9 @@ def join_layers(vision_model):
 
 
 def train_pipe(args, part='parameters'):
+    # 记录训练开始时间
+    start_time = time.time()
+
     torch.manual_seed(args.seed)
     deepspeed.runtime.utils.set_random_seed(args.seed)
 
@@ -144,14 +148,35 @@ def train_pipe(args, part='parameters'):
     # 打印当前阶段的设备信息
     print(f"Stage {net.stage_id} is running on device {torch.cuda.current_device()}")
 
+    # Import DeepSpeed utilities
+    from deepspeed.utils import safe_get_local_grad
 
     for step in range(args.steps):
         loss = engine.train_batch()
 
-        # 保存检查点
-        if step % 10 == 0:
-            engine.save_checkpoint('./checkpoints',tag=f'datastatesckpt_step_{step}')
+        # Save local gradients for each rank after backward pass
+        #rank = torch.distributed.get_rank()
+        #grad_save_dir = f'./gradients/rank_{rank}'
+        #os.makedirs(grad_save_dir, exist_ok=True)
 
+        #for n, lp in engine.named_parameters():
+            #local_grad = safe_get_local_grad(lp)  # Get local gradient partition
+            #if local_grad is not None:  # Ensure gradient exists
+                #grad_file = f'{grad_save_dir}/step_{step}_param_{n}_grad.pt'
+                #torch.save(local_grad.cpu(), grad_file)  # Save to disk
+
+        # 保存检查点
+        if step % 200 == 180:
+            now_time = time.time()
+            engine.save_checkpoint('./checkpoints',tag=f'datastatesckpt_step_{step}')
+            ckpt_time = time.time() - now_time
+            print(f"Step {step},checkpoint_time is {ckpt_time:.2f} seconds")
+ 
+    # 训练结束时间
+    end_time = time.time()
+    total_time = end_time - start_time
+    print(f"Total training time: {total_time:.2f} seconds")
+    
 
 if __name__ == '__main__':
     args = get_args()

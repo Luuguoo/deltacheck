@@ -17,6 +17,7 @@ from deepspeed.utils import RepeatingLoader
 
 import time
 import logging
+import glob
 
 def cifar_trainset(local_rank, dl_path='/tmp/cifar10-data'):
     transform = transforms.Compose([
@@ -157,22 +158,25 @@ def load_checkpoints(args, engine, net, checkpoint_dir, step):
         # 遍历模型的每一层，加载参数和梯度
         for layer in net.modules():
             if isinstance(layer, torch.nn.Module) and len(list(layer.children())) == 0:  # 叶子模块
-                state_file = os.path.join(
+                state_file = glob.glob(os.path.join(
                     checkpoint_path, f'state_Rank{args.local_rank}_device{torch.cuda.current_device()}_*_layer_{layer.__class__.__name__}.pth'
-                )
-                grad_file = os.path.join(
+                ))
+                print(f"************Matched files: {state_file}")
+                print(f"state_Rank{args.local_rank}_device{torch.cuda.current_device()}_*_layer_{layer.__class__.__name__}.pth")
+                print(f"@@@@@@@@{model.state_dict().keys()}")
+                grad_file = glob.glob(os.path.join(
                     checkpoint_path, f'grads_Rank{args.local_rank}_device_{torch.cuda.current_device()}_*_layer_{layer.__class__.__name__}.pth'
-                )
+                ))
 
                 # 加载参数文件
-                if os.path.exists(state_file):
-                    state_dict = torch.load(state_file, map_location=torch.device('cuda', torch.cuda.current_device()))
+                if state_file:
+                    state_dict = torch.load(state_file[0], map_location=torch.device('cuda', torch.cuda.current_device()))
                     layer.load_state_dict(state_dict)
                     print(f"[Loading] Loaded parameters for layer: {layer.__class__.__name__}")
 
                 # 加载梯度文件
-                if os.path.exists(grad_file):
-                    grad_dict = torch.load(grad_file, map_location=torch.device('cuda', torch.cuda.current_device()))
+                if grad_file:
+                    grad_dict = torch.load(grad_file[0], map_location=torch.device('cuda', torch.cuda.current_device()))
                     for name, grad in grad_dict.items():
                         if name in layer.parameters():
                             layer.parameters()[name].grad = grad.clone()
@@ -192,14 +196,24 @@ def load_checkpoints(args, engine, net, checkpoint_dir, step):
             engine.lr_scheduler.load_state_dict(scheduler_state)
             print(f"[Loading] Loaded scheduler state.")
 
-        print(f"[Loading] Successfully loaded all checkpoints for step {step}.")
+        # 恢复 global_steps
+        global_steps_file = os.path.join(checkpoint_dir, f'global_steps_Rank{args.local_rank}_device{torch.cuda.current_device()}_{step}.pth')
+        if os.path.exists(global_steps_file):
+            global_steps = torch.load(global_steps_file, map_location=torch.device('cuda', torch.cuda.current_device()))
+            engine.global_steps = global_steps
+            print(f"---------------------------[Loading] Restored global_steps: {global_steps}")
 
+        print(f"[Loading] Successfully loaded all checkpoints for step {step}.")
+        print(f"Loading device is {torch.cuda.current_device()}")
     except Exception as e:
         print(f"[Error] Failed to load checkpoints: {e}")
         raise
 
 
 def train_pipe(args, part='parameters'):
+    # 记录训练开始时间
+    start_time = time.time()
+
     torch.manual_seed(args.seed)
     deepspeed.runtime.utils.set_random_seed(args.seed)
 
@@ -305,15 +319,20 @@ def train_pipe(args, part='parameters'):
     print(f"Stage {net.stage_id} is running on device {torch.cuda.current_device()}")
     ckpt_dir = f'./checkpoints/layer_ckpt/'
 
+    flag = False
     # 训练循环
     for step in range(args.steps):
         # 从检查点文件加载训练
-        load_checkpoints(args, engine, net, ckpt_dir, 10)
+        if flag:
+            load_checkpoints(args, engine, net, ckpt_dir, 10)
+            flag = False
+            step = 11
+            global_steps = 11
 
         # 在每次迭代前重置调用状态
         reset_layer_called_flag()  
         loss = engine.train_batch()
-        print(f"step:{step}, steps:{args.steps},global_steps:{engine.global_steps}")
+        print(f"step:{step}, steps:{args.steps}, global_steps:{engine.global_steps}")
         
         # 每 10 次迭代保存检查点
         if step % 10 == 0:
@@ -327,8 +346,21 @@ def train_pipe(args, part='parameters'):
             torch.save(optimizer_state, f'{checkpoint_dir}/optimizer_state_Rank{args.local_rank}_device{device_id}_{step}.pth')
             if scheduler_state:
                 torch.save(scheduler_state, f'{checkpoint_dir}/scheduler_state_Rank{args.local_rank}_device{device_id}_{step}.pth')
-
-            print(f"[Checkpoint] Optimizer and scheduler state saved for step {step}")        
+            
+            # 保存 global_steps
+            global_steps = engine.global_steps
+            torch.save(global_steps, f'{checkpoint_dir}/global_steps_Rank{args.local_rank}_device{device_id}_{step}.pth')
+            print(f"[Checkpoint] Optimizer and scheduler state saved for step {step}Stage:{net.stage_id} device:{torch.cuda.current_device()}")        
+        
+            ckpt_time = time.time() - start_time
+            print("*******************************************************")
+            print(f"Step {step},checkpoint_time is {ckpt_time:.2f} seconds")
+        
+        # 训练结束时间
+        end_time = time.time()
+        total_time = end_time - start_time
+        print("*******************************************************")
+        print(f"Total training time: {total_time:.2f} seconds")
 
         '''# datastates保存检查点
         if step % 100 == 0:

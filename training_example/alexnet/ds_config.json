@@ -18,10 +18,20 @@
   "wall_clock_breakdown" : false,
 
   "checkpoint": {
-	"save_interval": "epoch",
-	"save_dir": "./deepspeed_checkpoint"
-  },
+    "save_interval": "epoch",
+    "save_dir": "./deepspeed_checkpoint"
+  }/*,
+
   "datastates_ckpt":{
-	"host_cache_size": 16
-  }
+  "host_cache_size": 16
+  },
+  "zero_optimization": {
+    "stage": 3,
+    "offload_optimizer": {
+        "device": "cpu"
+    },
+    "offload_param": {
+        "device": "cpu"
+    }
+  }*/
  }

@@ -6,3 +6,4 @@ __pycache__
 */*.egg-info
 */__pycache__
 training_example/alexnet/checkpoints/
+training_example/alexnet/gradients/
