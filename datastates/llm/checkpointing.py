@@ -60,7 +60,7 @@ class Checkpointing:
                 nonlocal _start_tensor_offset, _end_tensor_offset
                 try:
                     if torch.is_tensor(data): # and data.device.type == 'cuda':
-                        # 对张量进行压缩 [修改]
+                        # 对张量进行压缩
                         compressed_data = self.cckpt.compress_tensor(data)
                         tensor_size = len(compressed_data)  # 使用压缩后数据的大小
                         # tensor_size = data.numel()*data.element_size()

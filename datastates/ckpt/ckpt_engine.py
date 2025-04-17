@@ -39,10 +39,16 @@ class CkptEngine:
         try:
             for t in tensors:
                 version, tensor, file_offset, path = t
-                file_size = os.path.getsize(path)
-                tensor_bytes = tensor.numel()*tensor.element_size()
-                assert tensor_bytes > 0, "Tensor size should be > 0"
-                assert file_offset + tensor_bytes <= file_size, f"Tensor at offset {file_offset} overflows file size {file_size}"
+                if isinstance(tensor, torch.Tensor):
+                    file_size = os.path.getsize(path)
+                    tensor_bytes = tensor.numel() * tensor.element_size()
+                    assert tensor_bytes > 0, "Tensor size should be > 0"
+                    assert file_offset + tensor_bytes <= file_size, f"Tensor at offset {file_offset} overflows file size {file_size}"
+                elif isinstance(tensor, bytes):
+                    tensor_bytes = len(tensor)
+                    assert tensor_bytes > 0, "Tensor size should be > 0"
+                else:
+                    raise TypeError(f"Unsupported tensor type: {type(tensor)}")
                 self.ckpt_engine.restore_tensor(version, tensor, tensor_bytes, file_offset, path)
                 self.logger.info(f"[Datastates.ckpt] Restored tensor {tensor_bytes} from {file_offset}")
         except Exception as exc:

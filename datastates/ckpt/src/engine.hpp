@@ -19,8 +19,10 @@ class datastates_llm_t {
     
     public:
     datastates_llm_t(size_t host_cache_size, int gpu_id, int rank=-1);
-    void ckpt_tensor(int version, const torch::Tensor &t, const std::uint64_t size, const std::uint64_t file_offset, std::string path);
-    void restore_tensor(int version, const torch::Tensor &t, const std::uint64_t size, const std::uint64_t file_offset, std::string path);
+    void ckpt_tensor(int version, pybind11::object data, const std::uint64_t size, const std::uint64_t file_offset, std::string path);
+    void restore_tensor(int version, pybind11::object data, const std::uint64_t size, const std::uint64_t file_offset, std::string path);
+    //void ckpt_tensor(int version, const torch::Tensor &t, const std::uint64_t size, const std::uint64_t file_offset, std::string path);
+    //void restore_tensor(int version, const torch::Tensor &t, const std::uint64_t size, const std::uint64_t file_offset, std::string path);
     void wait();
     void shutdown();
 };
