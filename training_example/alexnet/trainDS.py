@@ -166,7 +166,7 @@ def train_pipe(args, part='parameters'):
                 #torch.save(local_grad.cpu(), grad_file)  # Save to disk
 
         # 保存检查点
-        if step % 200 == 180:
+        if step % 200 == 1:
             now_time = time.time()
             engine.save_checkpoint('./checkpoints',tag=f'datastatesckpt_step_{step}')
             ckpt_time = time.time() - now_time

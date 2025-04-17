@@ -23,7 +23,12 @@ class CkptEngine:
         try:
             for t in tensors:
                 version, tensor, file_offset, path = t
-                tensor_bytes = tensor.numel()*tensor.element_size()
+                if isinstance(tensor, bytes):
+                    tensor_bytes = len(tensor)
+                elif isinstance(tensor, torch.Tensor):
+                    tensor_bytes = tensor.numel() * tensor.element_size()
+                else:
+                    raise TypeError(f"Unsupported tensor type: {type(tensor)}")
                 assert tensor_bytes > 0, "Tensor size should be > 0"
                 self.ckpt_engine.ckpt_tensor(version, tensor, tensor_bytes, file_offset, path)
         except Exception as exc:
