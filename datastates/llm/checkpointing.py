@@ -16,6 +16,9 @@ from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_P
 sys.path.append('/home/lg/datastates/datastates/utils')
 from datastates_logger import get_logger
 
+# 引入 CompressCkpt 用于压缩和解压缩
+from compress_ckpt import CompressCkpt
+
 SIZE_UINT64 = ctypes.sizeof(ctypes.c_uint64)
 KEY_SEPARATOR = "|"
 
@@ -35,6 +38,8 @@ class Checkpointing:
             self.executor = ThreadPoolExecutor(max_workers=concurrent_parser_threads)
             self.logger = get_logger(__name__)
             self.last_ckpt_version = -1
+            # 初始化 CompressCkpt 用于压缩
+            self.cckpt = CompressCkpt(compression_level=4)
 
         except Exception as exc:
             print(f"[DataStates.llm][ERROR] Got exception during DataStates init {exc}")
@@ -55,20 +60,26 @@ class Checkpointing:
                 nonlocal _start_tensor_offset, _end_tensor_offset
                 try:
                     if torch.is_tensor(data): # and data.device.type == 'cuda':
-                        tensor_size = data.numel()*data.element_size()
+                        # 对张量进行压缩 [修改]
+                        compressed_data = self.cckpt.compress_tensor(data)
+                        tensor_size = len(compressed_data)  # 使用压缩后数据的大小
+                        # tensor_size = data.numel()*data.element_size()
                         _end_tensor_offset += tensor_size
                         header[key] = {
                             "dtype": str(data.dtype),                       # JSON 无法将 torch.Size() 类型序列化为字符串
                             "shape": tuple(data.shape),
                             "data_offsets": [_start_tensor_offset, _end_tensor_offset],
+                            "compressed": True  # 标记数据已压缩
                         }
                         data = data.contiguous()
                         async_copies[key] = {
-                            "tensor": data,
+                            #"tensor": data,
+                            "tensor": compressed_data,  # 存储压缩后的数据
                             "file_offset": _start_tensor_offset
                         }
                         _start_tensor_offset = _end_tensor_offset
-                        snapshot = f"TENSOR{KEY_SEPARATOR}{key}"
+                        #snapshot = f"TENSOR{KEY_SEPARATOR}{key}"
+                        snapshot = f"COMPRESSED_TENSOR{KEY_SEPARATOR}{key}"  # 修改标记以表明是压缩数据
                     elif isinstance(data, list):
                         snapshot = [None]*len(data)
                         for (idx, ele) in enumerate(data):
@@ -128,8 +139,6 @@ class Checkpointing:
     # 加载检查点         
     def load(self, path: str, map_location=None):
         try:
-            #sys.path.append('/home/lg/datastates-llm/datastates/llm')
-            from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             f = open(path, 'rb')
             f.seek(0)
@@ -138,12 +147,11 @@ class Checkpointing:
             metadata_size = header_size + SIZE_UINT64
             header = json.loads(f.read(header_size))
             [start_offset, end_offset] = np.add(header["datastates_metadata"]["data_offsets"], metadata_size)
-            del(header["datastates_metadata"])
+            del header["datastates_metadata"]
             f.seek(start_offset)
-            data = pickle.loads(f.read(end_offset-start_offset))
+            data = pickle.loads(f.read(end_offset - start_offset))
 
             try:
-                restore_list = []
                 for k, v in header.items():
                     split_k = deque(k.split(KEY_SEPARATOR))
                     dtype = v["dtype"]
@@ -151,25 +159,26 @@ class Checkpointing:
                         dtype = dtype.replace('torch.', '')
                     shape = v["shape"]
                     [start_offset, end_offset] = np.add(v["data_offsets"], metadata_size)
+                    compressed = v.get("compressed", False)  # 检查是否压缩
 
                     pre_dest = data
                     dest = data
                     while len(split_k):
                         sub_k = split_k.popleft()
                         if sub_k.isdigit():
-                            sub_k = int(sub_k) 
+                            sub_k = int(sub_k)
                         pre_dest = dest
                         dest = dest[sub_k]
-                    if dest != f"TENSOR{KEY_SEPARATOR}{k}":
-                        raise Exception(f"[DataStates.llm] The key in header {k} does not match key at location {dest}")
-
-                    # tensor_restored = torch.zeros(size=tuple(shape), dtype=getattr(torch, dtype))
-                    # restore_list.append((version, tensor_restored, start_offset, path))
-                    f.seek(start_offset)
-                    buffer = f.read(end_offset-start_offset)
-                    tensor_restored = torch.frombuffer(buffer, dtype=getattr(torch, dtype)).reshape(tuple(shape))
-                    pre_dest[sub_k] = tensor_restored
-                # self.ckpt_engine.load(restore_list)
+                    if compressed:  # 处理压缩数据
+                        if dest != f"COMPRESSED_TENSOR{KEY_SEPARATOR}{k}":
+                            raise Exception(f"[DataStates.llm] The key in header {k} does not match key at location {dest}")
+                        f.seek(start_offset)
+                        compressed_data = f.read(end_offset - start_offset)
+                        tensor_restored = self.cckpt.decompress_tensor(compressed_data, shape, getattr(np, dtype))  # 解压数据
+                        pre_dest[sub_k] = tensor_restored
+                    else:
+                        # Handle non-compressed tensors if needed
+                        pass
             except Exception as exc:
                 raise Exception(f"[DataStates.llm] Got error with tensor loading {dtype}, {shape}, {exc}")
             self.logger.info(f"[DataStates.llm] Loaded checkpoint from {path}.")
