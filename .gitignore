@@ -7,3 +7,4 @@ __pycache__
 */__pycache__
 training_example/alexnet/checkpoints/
 training_example/alexnet/gradients/
+training_example/alexnet/log/

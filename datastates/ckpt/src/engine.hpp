@@ -6,6 +6,7 @@
 #include <torch/torch.h>
 #include "tiers/host_tier.hpp"
 #include "tiers/gpu_tier.hpp"
+#include <filesystem>
 
 namespace py = pybind11;
 

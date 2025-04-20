@@ -60,6 +60,8 @@ class Checkpointing:
                 nonlocal _start_tensor_offset, _end_tensor_offset
                 try:
                     if torch.is_tensor(data): # and data.device.type == 'cuda':
+                        # 修复dtype处理
+                        dtype_str = str(data.dtype).replace("torch.", "")  # 将 "torch.float16" 转换为 "float16"
                         # 对张量进行压缩
                         compressed_data = self.cckpt.compress_tensor(data)
                         tensor_size = len(compressed_data)  # 使用压缩后数据的大小
@@ -129,6 +131,7 @@ class Checkpointing:
         try:
             if not isinstance(state_dict, (dict, OrderedDict)):
                 raise Exception(f"[DataStates.llm] state_dict given to checkpoint must be dictionary. Passed {type(state_dict)} instead for {path}.")
+            self.logger.info(f"[Rank {self.rank}] Saving model checkpoint: {path}")
             self.executor.submit(self.save_background, state_dict, path)
             # self.save_background(state_dict, path)
             return True
@@ -155,8 +158,21 @@ class Checkpointing:
                 for k, v in header.items():
                     split_k = deque(k.split(KEY_SEPARATOR))
                     dtype = v["dtype"]
-                    if dtype.startswith("torch"):
-                        dtype = dtype.replace('torch.', '')
+                    # 修复dtpye映射
+                    dtype_map = {
+                        "float16": np.float16,
+                        "float32": np.float32,
+                        "float64": np.float64,
+                        "int8": np.int8,
+                        "int16": np.int16,
+                        "int32": np.int32,
+                        "int64": np.int64
+                    }
+                    np_dtype = dtype_map.get(dtype, None)
+                    if np_dtype is None:
+                        raise Exception(f"[DataStates.llm] Unknown dtype: {dtype}")
+                    #if dtype.startswith("torch"):
+                    #    dtype = dtype.replace('torch.', '')
                     shape = v["shape"]
                     [start_offset, end_offset] = np.add(v["data_offsets"], metadata_size)
                     compressed = v.get("compressed", False)  # 检查是否压缩

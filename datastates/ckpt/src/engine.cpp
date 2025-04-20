@@ -2,6 +2,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <fstream>
+#include <filesystem>
 
 namespace py = pybind11;
 
@@ -45,8 +46,13 @@ void datastates_llm_t::ckpt_tensor(int version, py::object data, const std::uint
             if (bytes_data.size() != size) {
                 FATAL("Size mismatch: provided size " << size << ", actual bytes size " << bytes_data.size());
             }
-            // 直接写入文件
-            std::ofstream file(path, std::ios::binary | std::ios::in | std::ios::out);
+            
+            // 确保目标目录存在
+            std::filesystem::path file_path(path);
+            std::filesystem::create_directories(file_path.parent_path());
+
+            // 打开文件写入
+            std::ofstream file(path, std::ios::binary | std::ios::out);
             if (!file.is_open()) {
                 FATAL("Failed to open file for writing: " << path);
             }

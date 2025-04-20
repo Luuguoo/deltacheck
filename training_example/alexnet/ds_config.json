@@ -20,11 +20,11 @@
   "checkpoint": {
     "save_interval": "epoch",
     "save_dir": "./deepspeed_checkpoint"
-  },
+  }/*,
 
   "datastates_ckpt":{
   "host_cache_size": 16
-  }/*,
+  },
   "zero_optimization": {
     "stage": 0,
     "offload_optimizer": {
