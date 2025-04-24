@@ -11,6 +11,8 @@ class CompressCkpt:
         # 使用zfpy压缩
         try:
             tensor = tensor.detach().cpu()
+            if tensor.dtype == torch.float16:
+                tensor = tensor.to(torch.float32)
             tensor_np = tensor.numpy()
             compressed = zfpy.compress_numpy(tensor_np, tolerance=0, write_header=True)
             return compressed
@@ -25,6 +27,8 @@ class CompressCkpt:
         try:
             decompressed_np = zfpy.decompress_numpy(compressed_data, shape=shape, out_dtype=dtype)
             tensor = torch.from_numpy(decompressed_np)
+            if tensor.dtype == torch.float16:
+                tensor = tensor.to(torch.float32)
             return tensor
         except Exception as exc:
             raise Exception(f"[CompressCkpt] Failed to decompress tensor: {exc}, compressed data length: {len(compressed_data)}, expected shape: {shape}, dtype: {dtype}")

@@ -208,32 +208,6 @@ def parse_args():
 
     return args
 
-'''
-def split_model_into_stages(model):
-    layers = []
-    
-    # 添加嵌入层（embed_tokens 和 embed_positions）
-    layers.append(torch.nn.Sequential(model.decoder.embed_tokens, model.decoder.embed_positions))
-    
-    # 获取 Transformer 解码器层的总数
-    num_layers = len(model.decoder.layers)
-    
-    # 获取 stage 数量（通常为 GPU 数量）
-    stages = torch.distributed.get_world_size()
-    
-    # 每个 stage 的层数
-    layers_per_stage = num_layers // stages
-    
-    # 将 Transformer 解码器层分割并添加到 layers 列表
-    for i in range(0, num_layers, layers_per_stage):
-        layers.append(model.decoder.layers[i:i + layers_per_stage])
-    
-    # 添加语言建模头
-    layers.append(model.lm_head)
-    
-    return layers
-'''
-
 def main():
     args = parse_args()
 
@@ -262,10 +236,10 @@ def main():
     ds_config[
         'train_batch_size'] = args.per_device_train_batch_size * torch.distributed.get_world_size(
         ) * args.gradient_accumulation_steps
-    #ds_config[
-    #   'datastates_ckpt'] = {
-    #        "host_cache_size": 16
-    #}
+    ds_config[
+       'datastates_ckpt'] = {
+           "host_cache_size": 16
+    }
     # If passed along, set the training seed now.
     set_random_seed(args.seed)
 
@@ -389,7 +363,6 @@ def main():
             args.global_rank)
         model.train()
         import time
-        flag = False
         for step, batch in enumerate(train_dataloader):
             start = time.time()
             batch = to_device(batch, device)
@@ -401,64 +374,21 @@ def main():
                     f"Epoch: {epoch}, Step: {step}, Rank: {torch.distributed.get_rank()}, loss = {loss}"
             )
             
-            # 使用deepspeed工具加载梯度
-            # Define the step and epoch to restore from (example values)
-            if flag:
-                flag=False
-                from deepspeed.utils import safe_set_local_grad
-                import os
-                restore_step = 10
-                restore_epoch = 0  # Adjust based on when gradients were saved
-                device = torch.device('cuda')  # Assuming GPU training
-
-                # Load saved gradients
-                rank = torch.distributed.get_rank()
-                grad_load_dir = f'./gradients/rank_{rank}'
-
-                for n, lp in model.named_parameters():
-                    grad_file = f'{grad_load_dir}/epoch_{restore_epoch}_step_{restore_step}_param_{n}_grad.pt'
-                    if os.path.exists(grad_file):
-                        # Load gradient and move to the appropriate device
-                        local_grad = torch.load(grad_file).to(device)
-                        # Set the loaded gradient back into the parameter
-                        safe_set_local_grad(lp, local_grad)
-                model.step()
-                continue
-
             # 测量单次迭代反向传播时间
             start_backward = time.time()
             model.backward(loss)
             end_backward = time.time()
             backward_time = end_backward - start_backward
-            print_rank_0(f"Step:{step} Backward pass time: {backward_time} seconds", args.global_rank)
-
-            # 使用deepspeed工具保存梯度
-            from deepspeed.utils import safe_get_local_grad
-            import os
-            # Save local gradients for each rank after backward pass
-            rank = torch.distributed.get_rank()
-            grad_save_dir = f'./gradients/rank_{rank}'
-            os.makedirs(grad_save_dir, exist_ok=True)
-            
-            if step == -1:
-                start_save_time = time.time()
-                for n, lp in model.named_parameters():
-                    local_grad = safe_get_local_grad(lp)  # Get local gradient partition
-                    if local_grad is not None:  # Ensure gradient exists
-                        grad_file = f'{grad_save_dir}/epoch_{epoch}_step_{step}_param_{n}_grad.pt'
-                        torch.save(local_grad.cpu(), grad_file)  # Save to disk
-                end_save_time = time.time()
-                save_time = end_save_time - start_save_time
-                print_rank_0(f"Gradient saving time for step {step}: {save_time:.2f} seconds", args.global_rank)
+            print_rank_0(f"[训练迭代]Step:{step} Backward pass time: {backward_time} seconds", args.global_rank)
 
             model.step()
             end = time.time()
             if torch.distributed.get_rank() == 0:
                 print_throughput(model.model, args, end - start,
                                  args.global_rank)
-            if step == 10000:
+            if step % 100 == 1:
                 start_checkpoint = time.time()
-                model.save_checkpoint('./checkpoints',tag=f'step_{model.global_steps}')
+                model.save_checkpoint('./checkpoints',tag=f'zero2_datastates_step_{model.global_steps}')
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 
