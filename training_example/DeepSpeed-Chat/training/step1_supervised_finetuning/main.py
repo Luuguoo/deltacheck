@@ -30,6 +30,8 @@ from dschat.utils.perf import print_throughput
 
 from deepspeed.pipe import PipelineModule
 
+from peft import LoraConfig, get_peft_model
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description=
@@ -263,12 +265,26 @@ def main():
             args.global_rank)
         causal_lm_model_to_fp32_loss(model)
 
+#    if args.lora_dim > 0:
+#        model = convert_linear_layer_to_lora(model, args.lora_module_name,
+#                                             args.lora_dim)
+#        if args.only_optimize_lora:
+#            model = only_optimize_lora_parameters(model)
+#            model = make_model_gradient_checkpointing_compatible(model)
+    
     if args.lora_dim > 0:
-        model = convert_linear_layer_to_lora(model, args.lora_module_name,
-                                             args.lora_dim)
-        if args.only_optimize_lora:
-            model = only_optimize_lora_parameters(model)
-            model = make_model_gradient_checkpointing_compatible(model)
+        lora_config = LoraConfig(
+            r=args.lora_dim,
+            target_modules=[args.lora_module_name],
+        )
+        model = get_peft_model(model, lora_config)
+        total_params = model.num_parameters()
+        lora_params = model.get_nb_trainable_parameters()
+        print_rank_0(f"Total parameters: {total_params}", args.global_rank)
+        print_rank_0(f"LoRA parameters: {lora_params}", args.global_rank)
+        if total_params > 0:
+            ratio = (lora_params / total_params) * 100
+            print_rank_0(f"LoRA parameters ratio: {ratio:.2f}%", args.global_rank)
 
     # Prepare the data
     train_phase = 1
@@ -388,7 +404,7 @@ def main():
                                  args.global_rank)
             if step % 100 == 1:
                 start_checkpoint = time.time()
-                model.save_checkpoint('./checkpoints',tag=f'zero2_datastates_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoints',tag=f'onlylora1_zero2_datastates_step_{model.global_steps}')
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 
