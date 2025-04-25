@@ -210,6 +210,21 @@ def parse_args():
 
     return args
 
+# 方式1：定义函数计算参数
+def count_parameters(model):
+    """Calculate the total number of parameters in the model."""
+    total_params = sum(p.numel() for p in model.parameters())
+    return total_params
+
+def count_lora_parameters(model, force_optimize_params=[]):
+    """Calculate the number of LoRA parameters in the model."""
+    lora_params = 0
+    #for name, module in model.named_modules():
+    for name, param in model.named_parameters():
+        if "lora_right_weight" in name or "lora_left_weight" in name or name in force_optimize_params:
+            lora_params += param.numel()
+    return lora_params
+
 def main():
     args = parse_args()
 
@@ -259,32 +274,42 @@ def main():
                             ds_config,
                             dropout=args.dropout)
 
+#    for name, module in model.named_modules():
+#        print(name)
+
     if args.compute_fp32_loss:
         print_rank_0(
             f"Using model {model.__class__.__name__} with loss in fp32",
             args.global_rank)
         causal_lm_model_to_fp32_loss(model)
 
-#    if args.lora_dim > 0:
-#        model = convert_linear_layer_to_lora(model, args.lora_module_name,
-#                                             args.lora_dim)
-#        if args.only_optimize_lora:
-#            model = only_optimize_lora_parameters(model)
-#            model = make_model_gradient_checkpointing_compatible(model)
-    
     if args.lora_dim > 0:
-        lora_config = LoraConfig(
-            r=args.lora_dim,
-            target_modules=[args.lora_module_name],
-        )
-        model = get_peft_model(model, lora_config)
-        total_params = model.num_parameters()
-        lora_params = model.get_nb_trainable_parameters()
-        print_rank_0(f"Total parameters: {total_params}", args.global_rank)
-        print_rank_0(f"LoRA parameters: {lora_params}", args.global_rank)
-        if total_params > 0:
-            ratio = (lora_params / total_params) * 100
-            print_rank_0(f"LoRA parameters ratio: {ratio:.2f}%", args.global_rank)
+        model = convert_linear_layer_to_lora(model, args.lora_module_name,
+                                             args.lora_dim)
+        if args.only_optimize_lora:
+            print(f"只训练LoRA参数{args.only_optimize_lora}")
+            model = only_optimize_lora_parameters(model)
+            model = make_model_gradient_checkpointing_compatible(model)
+        # 方式2：调用PEFT API
+#        target_modules = ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]
+#        lora_config = LoraConfig(
+#            r=args.lora_dim,
+#            target_modules=target_modules,
+#        )
+#        model = get_peft_model(model, lora_config)
+#        total_params = model.num_parameters()
+#        lora_params = model.get_nb_trainable_parameters()
+#        print_rank_0(f"Total parameters: {total_params}", args.global_rank)
+#        print_rank_0(f"LoRA parameters: {lora_params}", args.global_rank)
+
+    # 方式1
+    total_params = count_parameters(model)
+    lora_params = count_lora_parameters(model)
+    print_rank_0(f"Total parameters: {total_params}", args.global_rank)
+    print_rank_0(f"LoRA parameters: {lora_params}", args.global_rank)
+    if total_params > 0:
+        ratio = (lora_params / total_params) * 100
+        print_rank_0(f"LoRA parameters ratio: {ratio:.2f}%", args.global_rank)
 
     # Prepare the data
     train_phase = 1
@@ -404,7 +429,7 @@ def main():
                                  args.global_rank)
             if step % 100 == 1:
                 start_checkpoint = time.time()
-                model.save_checkpoint('./checkpoints',tag=f'onlylora1_zero2_datastates_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoints',tag=f'6.7b_onlylora_zero3_datastates_step_{model.global_steps}')
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 

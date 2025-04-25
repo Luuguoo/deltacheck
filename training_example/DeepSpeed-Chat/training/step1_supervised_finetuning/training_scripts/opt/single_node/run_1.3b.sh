@@ -33,3 +33,7 @@ deepspeed main.py \
    --tensorboard_path $OUTPUT \
    --output_dir $OUTPUT \
    &> $OUTPUT/training.log
+   --lora_dim 8 \
+   --lora_module_name decoder.layers. \
+   --only_optimize_lora \
+#   &> $OUTPUT/training.log

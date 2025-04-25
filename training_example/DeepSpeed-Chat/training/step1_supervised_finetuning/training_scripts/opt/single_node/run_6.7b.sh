@@ -32,4 +32,7 @@ deepspeed main.py \
    --deepspeed \
    --output_dir $OUTPUT \
    --offload \
+   --lora_dim 8 \
+   --lora_module_name decoder.layers. \
+   --only_optimize_lora \
    &> $OUTPUT/training.log
