@@ -9,7 +9,7 @@ if [ "$OUTPUT" == "" ]; then
     OUTPUT=./output
 fi
 if [ "$ZERO_STAGE" == "" ]; then
-    ZERO_STAGE=3
+    ZERO_STAGE=2
 fi
 mkdir -p $OUTPUT
 
@@ -31,8 +31,4 @@ deepspeed main.py \
    --zero_stage $ZERO_STAGE \
    --deepspeed \
    --output_dir $OUTPUT \
-   --offload \
-   --lora_dim 8 \
-   --lora_module_name decoder.layers. \
-   --only_optimize_lora \
    &> $OUTPUT/training.log

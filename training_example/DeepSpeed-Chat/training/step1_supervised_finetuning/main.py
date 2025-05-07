@@ -284,23 +284,23 @@ def main():
         causal_lm_model_to_fp32_loss(model)
 
     if args.lora_dim > 0:
-        model = convert_linear_layer_to_lora(model, args.lora_module_name,
-                                             args.lora_dim)
+        #model = convert_linear_layer_to_lora(model, args.lora_module_name,
+        #                                     args.lora_dim)
         if args.only_optimize_lora:
             print(f"只训练LoRA参数{args.only_optimize_lora}")
             model = only_optimize_lora_parameters(model)
             model = make_model_gradient_checkpointing_compatible(model)
         # 方式2：调用PEFT API
-#        target_modules = ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]
-#        lora_config = LoraConfig(
-#            r=args.lora_dim,
-#            target_modules=target_modules,
-#        )
-#        model = get_peft_model(model, lora_config)
-#        total_params = model.num_parameters()
-#        lora_params = model.get_nb_trainable_parameters()
-#        print_rank_0(f"Total parameters: {total_params}", args.global_rank)
-#        print_rank_0(f"LoRA parameters: {lora_params}", args.global_rank)
+        target_modules = ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]
+        lora_config = LoraConfig(
+            r=args.lora_dim,
+            target_modules=target_modules,
+        )
+        model = get_peft_model(model, lora_config)
+        total_params = model.num_parameters()
+        lora_params = model.get_nb_trainable_parameters()
+        print_rank_0(f"[PEFT]Total parameters: {total_params}", args.global_rank)
+        print_rank_0(f"[PEFT]LoRA parameters: {lora_params}", args.global_rank)
 
     # 方式1
     total_params = count_parameters(model)
@@ -429,7 +429,7 @@ def main():
                                  args.global_rank)
             if step % 100 == 1:
                 start_checkpoint = time.time()
-                model.save_checkpoint('./checkpoints',tag=f'6.7b_onlylora_zero3_datastates_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoints',tag=f'bloom-1b1_full_zero2_datastates_step_{model.global_steps}')
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 
