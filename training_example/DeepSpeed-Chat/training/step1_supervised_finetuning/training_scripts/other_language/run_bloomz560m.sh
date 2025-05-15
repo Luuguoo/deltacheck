@@ -17,8 +17,8 @@ deepspeed main.py \
    --data_path Dahoas/rm-static Dahoas/full-hh-rlhf Dahoas/synthetic-instruct-gptj-pairwise yitingxie/rlhf-reward-datasets \
    --data_split 2,4,4 \
    --model_name_or_path bigscience/bloomz-560m \
-   --per_device_train_batch_size 8 \
-   --per_device_eval_batch_size 8 \
+   --per_device_train_batch_size 4 \
+   --per_device_eval_batch_size 4 \
    --max_seq_len 512 \
    --learning_rate 9.65e-6 \
    --weight_decay 0. \
@@ -32,7 +32,4 @@ deepspeed main.py \
    --enable_tensorboard \
    --tensorboard_path $OUTPUT \
    --output_dir $OUTPUT \
-   --lora_dim 8 \
-   --lora_module_name decoder.layers. \
-   --only_optimize_lora \
-   &> $OUTPUT/bloomz560m_training.log
+   &> $OUTPUT/bloomz560m_full.log

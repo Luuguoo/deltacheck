@@ -32,6 +32,8 @@ from deepspeed.pipe import PipelineModule
 
 from peft import LoraConfig, get_peft_model
 
+import torch.nn as nn
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description=
@@ -268,14 +270,24 @@ def main():
                                   fast_tokenizer=True,
                                   add_special_tokens=additional_special_tokens)
 
+
     model = create_hf_model(AutoModelForCausalLM,
                             args.model_name_or_path,
                             tokenizer,
                             ds_config,
                             dropout=args.dropout)
-
+    # 打印模块
 #    for name, module in model.named_modules():
-#        print(name)
+#        print(f"model name:{name}")
+#        if isinstance(module, nn.Linear):
+#            print(f"{name} 是一个 nn.Linear 层")
+#        else:
+#            print(f"{name} 不是 nn.Linear")
+
+    # 打印模型参数名
+#    for name, param in model.named_parameters():
+#        print(name, param.requires_grad)
+
 
     if args.compute_fp32_loss:
         print_rank_0(
@@ -284,23 +296,27 @@ def main():
         causal_lm_model_to_fp32_loss(model)
 
     if args.lora_dim > 0:
-        #model = convert_linear_layer_to_lora(model, args.lora_module_name,
-        #                                     args.lora_dim)
+        model = convert_linear_layer_to_lora(model, args.lora_module_name,
+                                             args.lora_dim)
         if args.only_optimize_lora:
             print(f"只训练LoRA参数{args.only_optimize_lora}")
             model = only_optimize_lora_parameters(model)
             model = make_model_gradient_checkpointing_compatible(model)
         # 方式2：调用PEFT API
-        target_modules = ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]
-        lora_config = LoraConfig(
-            r=args.lora_dim,
-            target_modules=target_modules,
-        )
-        model = get_peft_model(model, lora_config)
-        total_params = model.num_parameters()
-        lora_params = model.get_nb_trainable_parameters()
-        print_rank_0(f"[PEFT]Total parameters: {total_params}", args.global_rank)
-        print_rank_0(f"[PEFT]LoRA parameters: {lora_params}", args.global_rank)
+        #target_modules = ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]
+        #lora_config = LoraConfig(
+        #    r=args.lora_dim,
+        #    target_modules=target_modules,
+        #)
+        #model = get_peft_model(model, lora_config)
+        #total_params = model.num_parameters()
+        #lora_params = model.get_nb_trainable_parameters()
+        #print_rank_0(f"[PEFT]Total parameters: {total_params}", args.global_rank)
+        #print_rank_0(f"[PEFT]LoRA parameters: {lora_params}", args.global_rank)
+
+    # 打印模型参数名
+    #for name, param in model.named_parameters():
+    #    print(name, param.requires_grad)
 
     # 方式1
     total_params = count_parameters(model)
@@ -398,6 +414,26 @@ def main():
     perplexity, eval_loss = evaluation(model, eval_dataloader)
     print_rank_0(f"ppl: {perplexity}, loss: {eval_loss}", args.global_rank)
 
+    # 指定检查点文件夹路径
+    checkpoint_dir = './checkpoints/'
+
+    # 检查是否存在检查点文件
+    import os
+    if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) > 0:
+        print_rank_0(f"Loading checkpoint from {checkpoint_dir}", args.global_rank)
+        # 加载检查点
+        load_path, client_state = model.load_checkpoint(checkpoint_dir, tag='bloomz-560m_onlylora_zero2_datastates_step_502', load_optimizer_states=True, load_lr_scheduler_states=True)
+        if load_path is None:
+            print_rank_0(f"Failed to load checkpoint from {checkpoint_dir}", args.global_rank)
+        else:
+            print_rank_0(f"Successfully loaded checkpoint from {load_path}", args.global_rank)
+            # 恢复 global_steps
+            if 'global_steps' in client_state:
+                model.global_steps = client_state['global_steps']
+                print_rank_0(f"Resuming training from step {model.global_steps}", args.global_rank)
+    else:
+        print_rank_0(f"No checkpoint found in {checkpoint_dir}, starting training from scratch", args.global_rank)
+
     for epoch in range(args.num_train_epochs):
         print_rank_0(
             f"Beginning of Epoch {epoch+1}/{args.num_train_epochs}, Total Micro Batches {len(train_dataloader)}",
@@ -412,7 +448,7 @@ def main():
             loss = outputs.loss
             if args.print_loss:
                 print(
-                    f"Epoch: {epoch}, Step: {step}, Rank: {torch.distributed.get_rank()}, loss = {loss}"
+                    f"Epoch: {epoch}, Step: {model.global_steps}, Rank: {torch.distributed.get_rank()}, loss = {loss}"
             )
             
             # 测量单次迭代反向传播时间
@@ -420,16 +456,16 @@ def main():
             model.backward(loss)
             end_backward = time.time()
             backward_time = end_backward - start_backward
-            print_rank_0(f"[训练迭代]Step:{step} Backward pass time: {backward_time} seconds", args.global_rank)
+            print_rank_0(f"[训练迭代]Step:{model.global_steps} Backward pass time: {backward_time} seconds", args.global_rank)
 
             model.step()
             end = time.time()
             if torch.distributed.get_rank() == 0:
-                print_throughput(model.model, args, end - start,
+                print_throughput(model.module, args, end - start,
                                  args.global_rank)
-            if step % 100 == 1:
+            if model.global_steps  == 1000:
                 start_checkpoint = time.time()
-                model.save_checkpoint('./checkpoints',tag=f'bloom-1b1_full_zero2_datastates_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoints',tag=f'bloomz-560m_full_zero2_default_step_{model.global_steps}')
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 
