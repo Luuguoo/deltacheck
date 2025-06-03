@@ -6,7 +6,7 @@
 OUTPUT=$1
 ZERO_STAGE=$2
 if [ "$OUTPUT" == "" ]; then
-    OUTPUT=./output_step1_llama2_7b
+    OUTPUT=./modeltest/output_step1_llama2_7b
 fi
 if [ "$ZERO_STAGE" == "" ]; then
     ZERO_STAGE=3

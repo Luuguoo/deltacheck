@@ -463,9 +463,9 @@ def main():
             if torch.distributed.get_rank() == 0:
                 print_throughput(model.module, args, end - start,
                                  args.global_rank)
-            if model.global_steps  == 1000:
+            if model.global_steps % 10000 == 9999:
                 start_checkpoint = time.time()
-                model.save_checkpoint('./checkpoints',tag=f'bloomz-560m_full_zero2_default_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoints/llama/',tag=f'llama3.2_1b_onlylora_zero2_datastates_step_{model.global_steps}')
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 

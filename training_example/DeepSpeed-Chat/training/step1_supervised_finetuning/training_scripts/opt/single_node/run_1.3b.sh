@@ -6,7 +6,7 @@
 OUTPUT=$1
 ZERO_STAGE=$2
 if [ "$OUTPUT" == "" ]; then
-    OUTPUT=./output
+    OUTPUT=./output/opt/
 fi
 if [ "$ZERO_STAGE" == "" ]; then
     ZERO_STAGE=2
@@ -35,4 +35,4 @@ deepspeed main.py \
    --lora_dim 8 \
    --lora_module_name decoder.layers. \
    --only_optimize_lora \
-   &> $OUTPUT/training.log
+   &> $OUTPUT/opt1.3b.log

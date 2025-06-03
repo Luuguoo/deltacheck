@@ -10,3 +10,5 @@ training_example/alexnet/gradients/
 training_example/alexnet/log/
 training_example/DeepSpeed-Chat/training/step1_supervised_finetuning/checkpoints/
 training_example/DeepSpeed-Chat/training/step1_supervised_finetuning/output/
+training_example/DeepSpeed-Chat/training/step1_supervised_finetuning/load_model_states_logs/
+training_example/DeepSpeed-Chat/training/step1_supervised_finetuning/README.md
