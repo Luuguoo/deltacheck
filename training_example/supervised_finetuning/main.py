@@ -419,7 +419,7 @@ def main():
 
     # 检查是否存在检查点文件
     import os
-    if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) > 0:
+    if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) >10000000:
         print_rank_0(f"Loading checkpoint from {checkpoint_dir}", args.global_rank)
         # 加载检查点
         load_path, client_state = model.load_checkpoint(checkpoint_dir, tag='bloomz-560m_onlylora_zero2_datastates_step_502', load_optimizer_states=True, load_lr_scheduler_states=True)
@@ -463,9 +463,9 @@ def main():
             if torch.distributed.get_rank() == 0:
                 print_throughput(model.module, args, end - start,
                                  args.global_rank)
-            if model.global_steps % 10000 == 9999:
+            if model.global_steps % 100 == 2:
                 start_checkpoint = time.time()
-                model.save_checkpoint('./checkpoints/llama/',tag=f'llama3.2_1b_onlylora_zero2_datastates_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoints/bloomz/',tag=f'bloomz-560m_onlylora_zero2_datastates_step_{model.global_steps}')
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 
