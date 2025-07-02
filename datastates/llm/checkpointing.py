@@ -43,22 +43,25 @@ class Checkpointing:
     # 后台保存检查点
     def save_background(self, state_dict: Union[dict, OrderedDict], path: str):
         try:
-            #sys.path.append('/home/lg/datastates-llm/datastates/llm')
             from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             header = {}    # 保存元数据
             async_copies = {}   # 用于异步保存的张量信息
             _start_tensor_offset = 0
             _end_tensor_offset = 0
-            # 解析状态字典
+
+            # 解析状态字典，跳过 module 中不带 LoRA 的张量
             def _parse_state(key, data):
                 nonlocal _start_tensor_offset, _end_tensor_offset
                 try:
-                    if torch.is_tensor(data): # and data.device.type == 'cuda':
-                        tensor_size = data.numel()*data.element_size()
+                    if torch.is_tensor(data):
+                        # 如果是 module 中不带 LoRA 的张量（键名不含 "lora" 且以 "module." 开头），跳过
+                        if key.startswith("module.") and "lora" not in key:
+                            return f"SKIPPED{KEY_SEPARATOR}{key}"  # 标记为跳过
+                        tensor_size = data.numel() * data.element_size()
                         _end_tensor_offset += tensor_size
                         header[key] = {
-                            "dtype": str(data.dtype),                       # JSON 无法将 torch.Size() 类型序列化为字符串
+                            "dtype": str(data.dtype),
                             "shape": tuple(data.shape),
                             "data_offsets": [_start_tensor_offset, _end_tensor_offset],
                         }
@@ -70,7 +73,7 @@ class Checkpointing:
                         _start_tensor_offset = _end_tensor_offset
                         snapshot = f"TENSOR{KEY_SEPARATOR}{key}"
                     elif isinstance(data, list):
-                        snapshot = [None]*len(data)
+                        snapshot = [None] * len(data)
                         for (idx, ele) in enumerate(data):
                             new_key = f"{key}{KEY_SEPARATOR}{idx}" if len(key) else f"{idx}"
                             snapshot[idx] = _parse_state(new_key, ele)
@@ -90,9 +93,9 @@ class Checkpointing:
             _end_tensor_offset += len(lean_state_dict)
             header.update({"datastates_metadata": {"data_offsets": [_start_tensor_offset, _end_tensor_offset]}})
             header = json.dumps(header).encode("utf-8")
-            header_size = len(header).to_bytes(SIZE_UINT64, 'little')   # 强制头大小为8字节
+            header_size = len(header).to_bytes(SIZE_UINT64, 'little')
             metadata_size = len(header_size) + len(header)
-            
+        
             # 启动异步复制
             async_ckpt_list = []
             for _, v in async_copies.items():
@@ -104,10 +107,8 @@ class Checkpointing:
                 f.seek(0)
                 f.write(header_size)
                 f.write(header)
-                # 将精简后的状态字典写入文件的末尾
-                f.seek(_start_tensor_offset+metadata_size)
+                f.seek(_start_tensor_offset + metadata_size)
                 f.write(lean_state_dict)           
-            
             return None
         except Exception as exc:
             self.logger.error(f"[DataStates.llm][ERROR] From DataStates save_background, generated exception: {exc}")
@@ -160,18 +161,26 @@ class Checkpointing:
                             sub_k = int(sub_k) 
                         pre_dest = dest
                         dest = dest[sub_k]
-                    if dest != f"TENSOR{KEY_SEPARATOR}{k}":
-                        raise Exception(f"[DataStates.llm] The key in header {k} does not match key at location {dest}")
-
-                    # tensor_restored = torch.zeros(size=tuple(shape), dtype=getattr(torch, dtype))
-                    # restore_list.append((version, tensor_restored, start_offset, path))
-                    f.seek(start_offset)
-                    buffer = f.read(end_offset-start_offset)
-                    tensor_restored = torch.frombuffer(buffer, dtype=getattr(torch, dtype)).reshape(tuple(shape))
-                    pre_dest[sub_k] = tensor_restored
-                # self.ckpt_engine.load(restore_list)
+                        
+                    if dest == f"TENSOR{KEY_SEPARATOR}{k}":
+                        # tensor_restored = torch.zeros(size=tuple(shape), dtype=getattr(torch, dtype))
+                        # restore_list.append((version, tensor_restored, start_offset, path))
+                        f.seek(start_offset)
+                        buffer = f.read(end_offset - start_offset)
+                        tensor_restored = torch.frombuffer(buffer, dtype=getattr(torch, dtype)).reshape(tuple(shape))
+                        pre_dest[sub_k] = tensor_restored
+                    elif dest.startswith("SKIPPED"):
+                        # 从 frozen_param_fragments 中恢复不带 LoRA 的张量
+                        module_key = k.split(KEY_SEPARATOR, 1)[1]  # 提取原始module键名
+                        if 'frozen_param_fragments' in data and module_key in data['frozen_param_fragments']:
+                            pre_dest[sub_k] = data['frozen_param_fragments'][module_key]
+                        else:
+                            raise Exception(f"[DataStates.llm] Cannot find {module_key} in frozen_param_fragments")
+                    else:
+                        raise Exception(f"[DataStates.llm] Unknown dest type {dest} for key {k}")
             except Exception as exc:
                 raise Exception(f"[DataStates.llm] Got error with tensor loading {dtype}, {shape}, {exc}")
+        
             self.logger.info(f"[DataStates.llm] Loaded checkpoint from {path}.")
             return data
         except Exception as exc:
