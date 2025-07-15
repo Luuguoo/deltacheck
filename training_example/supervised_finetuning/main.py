@@ -44,6 +44,14 @@ def parse_args():
                         help='Path to the training dataset. Accepted format:'
                         '1) a single data path, 2) multiple datasets in the'
                         'form: dataset1-path dataset2-path ...')
+    
+    #添加新的chat_path参数
+    parser.add_argument('--chat_path',
+                        type=str,
+                        default=None,
+                        help='Path to the local chat data directory containing train.json and eval.json for LocalJsonFileDataset.')
+
+
     parser.add_argument('--data_split',
                         type=str,
                         default='2,4,4',
@@ -339,7 +347,9 @@ def main():
         tokenizer,
         args.max_seq_len,
         end_of_conversation_token=tokenizer.eos_token,
-        sft_only_data_path=args.sft_only_data_path)
+        sft_only_data_path=args.sft_only_data_path,
+        chat_path=args.chat_path  # 新增chat_path参数
+    )
     # DataLoaders creation:
     if args.local_rank == -1:
         train_sampler = RandomSampler(train_dataset)
@@ -415,14 +425,14 @@ def main():
     print_rank_0(f"ppl: {perplexity}, loss: {eval_loss}", args.global_rank)
 
     # 指定检查点文件夹路径
-    checkpoint_dir = './checkpoints/'
+    checkpoint_dir = './checkpoints/bloomz/'
 
     # 检查是否存在检查点文件
     import os
-    if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) >10000000:
+    if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) >10000000000000:
         print_rank_0(f"Loading checkpoint from {checkpoint_dir}", args.global_rank)
         # 加载检查点
-        load_path, client_state = model.load_checkpoint(checkpoint_dir, tag='bloomz-560m_onlylora_zero2_datastates_step_502', load_optimizer_states=True, load_lr_scheduler_states=True)
+        load_path, client_state = model.load_checkpoint(checkpoint_dir, tag='testbloomz-560m_onlylora_zero2_datastates_step_202/', load_optimizer_states=True, load_lr_scheduler_states=True)
         if load_path is None:
             print_rank_0(f"Failed to load checkpoint from {checkpoint_dir}", args.global_rank)
         else:
@@ -465,7 +475,7 @@ def main():
                                  args.global_rank)
             if model.global_steps % 100 == 2:
                 start_checkpoint = time.time()
-                model.save_checkpoint('./checkpoints/bloomz/',tag=f'bloomz-560m_onlylora_zero2_datastates_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoints/bloomz/',tag=f'checkpoint_bloomz-560m_onlylora_zero2_datastates_step_{model.global_steps}')
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 

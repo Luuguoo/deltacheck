@@ -45,18 +45,22 @@ class Checkpointing:
         try:
             from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
+            
             header = {}    # 保存元数据
             async_copies = {}   # 用于异步保存的张量信息
             _start_tensor_offset = 0
             _end_tensor_offset = 0
 
+            i = 0
             # 标记module中的非lora参数
             if 'module' in state_dict and 'frozen_param_fragments' in state_dict:
                 for key in list(state_dict['module'].keys()):
                     # 如果参数名不包含"lora"，则标记为从frozen_param_fragments恢复
-                    if 'lora' not in key:
+                    if 'lora' not in key and key != 'lm_head.weight':
                         # 用特殊标记替换非lora参数，避免重复保存
-                    state_dict['module'][key] = f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}{key}"
+                        state_dict['module'][key] = f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}{key}"
+                        i = i + 1
+                        print(f"已过滤参数{i}：{key}")
 
             # 解析状态字典
             def _parse_state(key, data):
@@ -79,7 +83,7 @@ class Checkpointing:
                             "file_offset": _start_tensor_offset
                         }
                         _start_tensor_offset = _end_tensor_offset
-                    snapshot = f"TENSOR{KEY_SEPARATOR}{key}"
+                        snapshot = f"TENSOR{KEY_SEPARATOR}{key}"
                     elif isinstance(data, list):
                         snapshot = [None]*len(data)
                         for (idx, ele) in enumerate(data):
