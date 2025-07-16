@@ -193,21 +193,27 @@ class Checkpointing:
                 tensor_restored = torch.frombuffer(buffer, dtype=getattr(torch, dtype)).reshape(tuple(shape))
                 pre_dest[sub_k] = tensor_restored
 
-            # 恢复module中的非lora参数
-            if 'module' in data:
-                self._restore_module_from_frozen(data['module'], data.get('frozen_param_fragments', {}))
-
             # 检查是否是后续检查点并恢复frozen_param_fragments
             if 'first_ckpt_path' in data:
                 first_ckpt_path = data['first_ckpt_path']
+                print(f"first_ckpt_path:{first_ckpt_path}")
                 first_data = self._load_first_ckpt(first_ckpt_path)
-                frozen_params = first_data['frozen_param_fragments']
-                # 恢复module中的非lora参数
-                if 'module' in data:
-                    self._restore_module_from_frozen(data['module'], frozen_params)
+                frozen_params = first_data.get('frozen_param_fragments', {})
+                
                 # 如果frozen_param_fragments是特殊标记，则从首次检查点恢复
                 if isinstance(data.get('frozen_param_fragments'), str) and data['frozen_param_fragments'].startswith(f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}"):
                     data['frozen_param_fragments'] = frozen_params
+                    print("已从首次检查点恢复frozen_param_fragments。")
+            else: # 首次检查点
+                fp = data.get('frozen_param_fragments', {})
+                frozen_params = fp if isinstance(fp, dict) else {}
+                if not isinstance(fp, dict):
+                    self.logger.warning("[DataStates.llm] 首次检查点缺少有效frozen_param_fragments字典。")
+            # ---- 恢复 module ------------------------------------------------------
+            if 'module' in data:
+                print("######## 开始恢复 module 中的冻结参数 ########")
+                self._restore_module_from_frozen(data['module'], frozen_params)
+                print("######## 完成恢复 ########")
 
             self.logger.info(f"[DataStates.llm] Loaded checkpoint from {path}.")
             return data
