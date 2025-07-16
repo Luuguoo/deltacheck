@@ -21,20 +21,21 @@ KEY_SEPARATOR = "|"
 
 class Checkpointing:
     def __init__(self, runtime_config={}, rank=0) -> None:
-        self.executor = None # 初始化 executor
+        self.executor = None  # 初始化线程池执行器
         try:
             if not torch.cuda.is_available():
                 raise RuntimeError("[DataStates.llm] CUDA is not available. Make sure CUDA drivers are installed and GPU is accessible.")
-            # 初始化各个配置项
-            self.rank           = int(rank)
-            datastates_config   = parse_config(runtime_config)
-            host_cache_size     = int(datastates_config[HOST_CACHE_SIZE]*(1<<30))       # From GB to Bytes
-            cuda_device         = int(torch.cuda.current_device())
+            # 初始化配置和检查点引擎
+            self.rank = int(rank)
+            datastates_config = parse_config(runtime_config)
+            host_cache_size = int(datastates_config[HOST_CACHE_SIZE]*(1<<30))  # 从GB转换为字节
+            cuda_device = int(torch.cuda.current_device())
             concurrent_parser_threads = int(datastates_config[CKPT_PARSER_THREADS])
-            self.ckpt_engine = CkptEngine(host_cache_size, cuda_device, self.rank)  # 初始化检查点引擎   
+            self.ckpt_engine = CkptEngine(host_cache_size, cuda_device, self.rank)
             self.executor = ThreadPoolExecutor(max_workers=concurrent_parser_threads)
             self.logger = get_logger(__name__)
             self.last_ckpt_version = -1
+            self.first_ckpt_path = None  #添加记录首次检查点的路径
 
         except Exception as exc:
             print(f"[DataStates.llm][ERROR] Got exception during DataStates init {exc}")
@@ -46,28 +47,39 @@ class Checkpointing:
             from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             
-            header = {}    # 保存元数据
-            async_copies = {}   # 用于异步保存的张量信息
+            header = {}  # 保存元数据
+            async_copies = {}  # 用于异步保存的张量信息
             _start_tensor_offset = 0
             _end_tensor_offset = 0
 
-            i = 0
+            # 判断是否是首次检查点
+            if self.first_ckpt_path is None:
+                #设置首次检查点路径
+                self.first_ckpt_path = path
+            else:
+                # 后续检查点，使用特殊标记替换frozen_param_fragments
+                if 'frozen_param_fragments' in state_dict:
+                    state_dict['frozen_param_fragments'] = f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}frozen_param_fragments"
+                # 添加首次检查点路径到状态字典
+                state_dict['first_ckpt_path'] = self.first_ckpt_path
+
             # 标记module中的非lora参数
-            if 'module' in state_dict and 'frozen_param_fragments' in state_dict:
+            i = 0
+            if 'module' in state_dict:
                 for key in list(state_dict['module'].keys()):
                     # 如果参数名不包含"lora"，则标记为从frozen_param_fragments恢复
                     if 'lora' not in key and key != 'lm_head.weight':
-                        # 用特殊标记替换非lora参数，避免重复保存
+                        # 用特殊标记替换非 lora 参数，避免重复保存
                         state_dict['module'][key] = f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}{key}"
-                        i = i + 1
+                        i += 1
                         print(f"已过滤参数{i}：{key}")
 
             # 解析状态字典
             def _parse_state(key, data):
                 nonlocal _start_tensor_offset, _end_tensor_offset
                 try:
-                    if isinstance(data, str) and data.startswith(f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}"):
-                        # 对于需要从frozen_param_fragments恢复的参数，只保存标记
+                    if isinstance(data, str) and (data.startswith(f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}") or data.startswith(f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}")):
+                         # 对于需要从frozen_param_fragments恢复的参数，只保存标记
                         snapshot = data
                     elif torch.is_tensor(data): # and data.device.type == 'cuda':
                         tensor_size = data.numel()*data.element_size()
@@ -134,13 +146,12 @@ class Checkpointing:
             if not isinstance(state_dict, (dict, OrderedDict)):
                 raise Exception(f"[DataStates.llm] state_dict given to checkpoint must be dictionary. Passed {type(state_dict)} instead for {path}.")
             self.executor.submit(self.save_background, state_dict, path)
-            # self.save_background(state_dict, path)
             return True
         except Exception as exc:
             self.logger.error(f"[DataStates.llm][ERROR] Could not save {path}, exception: {exc}, data: {state_dict}")
             sys.exit(-1)
 
-    # 加载检查点         
+    # 加载检查点  
     def load(self, path: str, map_location=None):
         try:
             from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
@@ -156,77 +167,94 @@ class Checkpointing:
             f.seek(start_offset)
             data = pickle.loads(f.read(end_offset-start_offset))
 
-            try:
-                # 加载所有张量
-                restore_list = []
-                for k, v in header.items():
-                    split_k = deque(k.split(KEY_SEPARATOR))
-                    dtype = v["dtype"]
-                    if dtype.startswith("torch"):
-                        dtype = dtype.replace('torch.', '')
-                    shape = v["shape"]
-                    [start_offset, end_offset] = np.add(v["data_offsets"], metadata_size)
+            # 加载所有张量
+            restore_list = []
+            for k, v in header.items():
+                split_k = deque(k.split(KEY_SEPARATOR))
+                dtype = v["dtype"]
+                if dtype.startswith("torch"):
+                    dtype = dtype.replace('torch.', '')
+                shape = v["shape"]
+                [start_offset, end_offset] = np.add(v["data_offsets"], metadata_size)
 
-                    pre_dest = data
-                    dest = data
-                    while len(split_k):
-                        sub_k = split_k.popleft()
-                        if sub_k.isdigit():
-                            sub_k = int(sub_k) 
-                        pre_dest = dest
-                        dest = dest[sub_k]
-                    if dest != f"TENSOR{KEY_SEPARATOR}{k}":
-                        raise Exception(f"[DataStates.llm] The key in header {k} does not match key at location {dest}")
+                pre_dest = data
+                dest = data
+                while len(split_k):
+                    sub_k = split_k.popleft()
+                    if sub_k.isdigit():
+                        sub_k = int(sub_k) 
+                    pre_dest = dest
+                    dest = dest[sub_k]
+                if dest != f"TENSOR{KEY_SEPARATOR}{k}":
+                    raise Exception(f"[DataStates.llm] The key in header {k} does not match key at location {dest}")
 
-                    f.seek(start_offset)
-                    buffer = f.read(end_offset-start_offset)
-                    tensor_restored = torch.frombuffer(buffer, dtype=getattr(torch, dtype)).reshape(tuple(shape))
-                    pre_dest[sub_k] = tensor_restored
-            
+                f.seek(start_offset)
+                buffer = f.read(end_offset-start_offset)
+                tensor_restored = torch.frombuffer(buffer, dtype=getattr(torch, dtype)).reshape(tuple(shape))
+                pre_dest[sub_k] = tensor_restored
+
+            # 恢复module中的非lora参数
+            if 'module' in data:
+                self._restore_module_from_frozen(data['module'], data.get('frozen_param_fragments', {}))
+
+            # 检查是否是后续检查点并恢复frozen_param_fragments
+            if 'first_ckpt_path' in data:
+                first_ckpt_path = data['first_ckpt_path']
+                first_data = self._load_first_ckpt(first_ckpt_path)
+                frozen_params = first_data['frozen_param_fragments']
                 # 恢复module中的非lora参数
-                if 'module' in data and 'frozen_param_fragments' in data:
-                    module = data['module']
-                    frozen_params = data['frozen_param_fragments']
-                
-                    # 递归恢复特殊标记参数
-                    def restore_from_frozen(obj):
-                        if isinstance(obj, dict):
-                            for k, v in list(obj.items()):
-                                if isinstance(v, str) and v.startswith(f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}"):
-                                    # 从标记中提取参数名
-                                    param_key = v.split(KEY_SEPARATOR, 1)[1]
-                                    # 直接从frozen_param_fragments恢复非lora参数
-                                    obj[k] = frozen_params[param_key]
-                                elif isinstance(v, (dict, list)):
-                                    restore_from_frozen(v)
-                        elif isinstance(obj, list):
-                            for i, item in enumerate(obj):
-                                if isinstance(item, (dict, list)):
-                                    restore_from_frozen(item)
-                
-                    # 恢复module中的所有非lora参数
-                    restore_from_frozen(module)
-            
-                self.logger.info(f"[DataStates.llm] Loaded checkpoint from {path}.")
-                return data
-            except Exception as exc:
-                raise Exception(f"[DataStates.llm] Got error with tensor loading {dtype}, {shape}, {exc}")
+                if 'module' in data:
+                    self._restore_module_from_frozen(data['module'], frozen_params)
+                # 如果frozen_param_fragments是特殊标记，则从首次检查点恢复
+                if isinstance(data.get('frozen_param_fragments'), str) and data['frozen_param_fragments'].startswith(f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}"):
+                    data['frozen_param_fragments'] = frozen_params
+
+            self.logger.info(f"[DataStates.llm] Loaded checkpoint from {path}.")
+            return data
         except Exception as exc:
             self.logger.error(f"[DataStates.llm][ERROR] Could not load {path}, exception: {exc}")
             sys.exit(-1)
+    # 加载首次检查点的状态字典
+    def _load_first_ckpt(self, path):
+        f = open(path, 'rb')
+        f.seek(0)
+        header_size_bytes = f.read(SIZE_UINT64)
+        header_size = int.from_bytes(header_size_bytes, 'little')
+        metadata_size = header_size + SIZE_UINT64
+        header = json.loads(f.read(header_size))
+        [start_offset, end_offset] = np.add(header["datastates_metadata"]["data_offsets"], metadata_size)
+        f.seek(start_offset)
+        data = pickle.loads(f.read(end_offset-start_offset))
+        return data
+    # 递归恢复module中的非lora参数
+    def _restore_module_from_frozen(self, module, frozen_params):
+        def restore(obj):
+            if isinstance(obj, dict):
+                for k, v in list(obj.items()):
+                    if isinstance(v, str) and v.startswith(f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}"):
+                        param_key = v.split(KEY_SEPARATOR, 1)[1]
+                        if param_key in frozen_params:
+                            obj[k] = frozen_params[param_key]
+                        else:
+                            raise KeyError(f"Parameter {param_key} not found in frozen_param_fragments")
+                    elif isinstance(v, (dict, list)):
+                        restore(v)
+            elif isinstance(obj, list):
+                for i, item in enumerate(obj):
+                    if isinstance(item, (dict, list)):
+                        restore(item)
+        restore(module)
 
-    # 提交检查点
     def commit(self, tag):
         self.wait()
         self.logger.info(f"[DataStates.llm] Checkpoint {tag} is ready now!")
         self.last_ckpt_version += 1
         return True
-    # 等待所有检查点保存完成
+
     def wait(self):
         try:
             t = time.time()
             self.ckpt_engine.wait()
-            # self.logger.info(f"[DataStates.llm] Wait time in checkpointing engine {time.time()-t}")
         except Exception as exc:
             self.logger.error(f"[DataStates.llm][ERROR] From wait, generated exception: {exc}")
             sys.exit(-1)
