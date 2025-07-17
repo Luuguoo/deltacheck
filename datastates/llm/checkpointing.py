@@ -151,47 +151,68 @@ class Checkpointing:
             self.logger.error(f"[DataStates.llm][ERROR] Could not save {path}, exception: {exc}, data: {state_dict}")
             sys.exit(-1)
 
+    # 通用 dtype 解析工具，保存/加载统一使用 ---------------------------------
+    def _parse_dtype(self, dtype_str: str):
+        """将 header 中记录的 dtype 字符串解析成 torch.dtype。"""
+        if dtype_str.startswith("torch"):
+            # e.g., 'torch.float16' or 'torch.bfloat16'
+            _, _, name = dtype_str.partition('.')
+            dtype_str = name if name else dtype_str
+        try:
+            return getattr(torch, dtype_str)
+        except AttributeError as exc:
+            raise RuntimeError(f"[DataStates.llm] Unsupported dtype in checkpoint: {dtype_str}") from exc
+
+    # 通用张量重建函数
+    def _rehydrate_tensors(self, data, header, metadata_size, fh):
+        """根据 header 将 data 中的 TENSOR 占位符替换为真实 torch.Tensor。"""
+        for k, v in header.items():
+            if k == 'datastates_metadata':
+                continue 
+            split_k = deque(k.split(KEY_SEPARATOR))
+            dtype = v["dtype"]
+            if isinstance(dtype, str) and dtype.startswith("torch"):
+                dtype = dtype.replace('torch.', '')
+            shape = v["shape"]
+            [start_offset, end_offset] = np.add(v["data_offsets"], metadata_size)
+
+            pre_dest = data
+            dest = data
+            while len(split_k):
+                sub_k = split_k.popleft()
+                if isinstance(sub_k, str) and sub_k.isdigit():
+                    sub_k = int(sub_k)
+                pre_dest = dest
+                dest = dest[sub_k]
+
+            if dest != f"TENSOR{KEY_SEPARATOR}{k}":
+                raise Exception(f"[DataStates.llm] The key in header {k} does not match key at location {dest}")
+
+            fh.seek(start_offset)
+            buffer = fh.read(end_offset-start_offset)
+
+            #使用 bytearray() 生成可写缓冲，避免PyTorch不可写buffer警告
+            tensor_restored = torch.frombuffer(bytearray(buffer), dtype=getattr(torch, dtype)).reshape(tuple(shape))
+            pre_dest[sub_k] = tensor_restored
+
     # 加载检查点  
     def load(self, path: str, map_location=None):
         try:
             from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
-            f = open(path, 'rb')
-            f.seek(0)
-            header_size_bytes = f.read(SIZE_UINT64)
-            header_size = int.from_bytes(header_size_bytes, 'little')
-            metadata_size = header_size + SIZE_UINT64
-            header = json.loads(f.read(header_size))
-            [start_offset, end_offset] = np.add(header["datastates_metadata"]["data_offsets"], metadata_size)
-            del(header["datastates_metadata"])
-            f.seek(start_offset)
-            data = pickle.loads(f.read(end_offset-start_offset))
-
-            # 加载所有张量
-            restore_list = []
-            for k, v in header.items():
-                split_k = deque(k.split(KEY_SEPARATOR))
-                dtype = v["dtype"]
-                if dtype.startswith("torch"):
-                    dtype = dtype.replace('torch.', '')
-                shape = v["shape"]
-                [start_offset, end_offset] = np.add(v["data_offsets"], metadata_size)
-
-                pre_dest = data
-                dest = data
-                while len(split_k):
-                    sub_k = split_k.popleft()
-                    if sub_k.isdigit():
-                        sub_k = int(sub_k) 
-                    pre_dest = dest
-                    dest = dest[sub_k]
-                if dest != f"TENSOR{KEY_SEPARATOR}{k}":
-                    raise Exception(f"[DataStates.llm] The key in header {k} does not match key at location {dest}")
-
+            with open(path, 'rb') as f:  # 使用 with 确保文件正确关闭
+                f.seek(0)
+                header_size_bytes = f.read(SIZE_UINT64)
+                header_size = int.from_bytes(header_size_bytes, 'little')
+                metadata_size = header_size + SIZE_UINT64
+                header = json.loads(f.read(header_size))
+                [start_offset, end_offset] = np.add(header["datastates_metadata"]["data_offsets"], metadata_size)
+                del(header["datastates_metadata"])
                 f.seek(start_offset)
-                buffer = f.read(end_offset-start_offset)
-                tensor_restored = torch.frombuffer(buffer, dtype=getattr(torch, dtype)).reshape(tuple(shape))
-                pre_dest[sub_k] = tensor_restored
+                data = pickle.loads(f.read(end_offset-start_offset))
+
+                # 加载所有张量
+                self._rehydrate_tensors(data, header, metadata_size, f)
 
             # 检查是否是后续检查点并恢复frozen_param_fragments
             if 'first_ckpt_path' in data:
@@ -222,28 +243,46 @@ class Checkpointing:
             sys.exit(-1)
     # 加载首次检查点的状态字典
     def _load_first_ckpt(self, path):
-        f = open(path, 'rb')
-        f.seek(0)
-        header_size_bytes = f.read(SIZE_UINT64)
-        header_size = int.from_bytes(header_size_bytes, 'little')
-        metadata_size = header_size + SIZE_UINT64
-        header = json.loads(f.read(header_size))
-        [start_offset, end_offset] = np.add(header["datastates_metadata"]["data_offsets"], metadata_size)
-        f.seek(start_offset)
-        data = pickle.loads(f.read(end_offset-start_offset))
+        with open(path, 'rb') as f:  # >>> NEW: 使用 with 确保关闭
+            f.seek(0)
+            header_size_bytes = f.read(SIZE_UINT64)
+            header_size = int.from_bytes(header_size_bytes, 'little')
+            metadata_size = header_size + SIZE_UINT64
+            header = json.loads(f.read(header_size))
+            [start_offset, end_offset] = np.add(header["datastates_metadata"]["data_offsets"], metadata_size)
+            del(header["datastates_metadata"])
+            f.seek(start_offset)
+            data = pickle.loads(f.read(end_offset-start_offset))
+
+            # 对首次checkpoint也进行张量重建，防止只得到 TENSOR 字符串
+            self._rehydrate_tensors(data, header, metadata_size, f)
         return data
     # 递归恢复module中的非lora参数
-    def _restore_module_from_frozen(self, module, frozen_params):
+    def _restore_module_from_frozen(self, module, frozen_params, strict=True):  # >>> NEW: strict 选项
+        # 兼容不同占位符格式
+        def _resolve_tensor_ref(ref: str):
+            if ref.startswith(f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}"):
+                return ref.split(KEY_SEPARATOR, 1)[1]
+            if ref.startswith(f"TENSOR{KEY_SEPARATOR}frozen_param_fragments{KEY_SEPARATOR}"):
+                return ref.split(KEY_SEPARATOR, 2)[2]
+            return None
+
         def restore(obj):
             if isinstance(obj, dict):
                 for k, v in list(obj.items()):
-                    if isinstance(v, str) and v.startswith(f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}"):
-                        param_key = v.split(KEY_SEPARATOR, 1)[1]
-                        if param_key in frozen_params:
-                            obj[k] = frozen_params[param_key]
-                        else:
-                            raise KeyError(f"Parameter {param_key} not found in frozen_param_fragments")
-                    elif isinstance(v, (dict, list)):
+                    if isinstance(v, str):
+                        param_key = _resolve_tensor_ref(v)
+                        if param_key is not None:
+                            if param_key in frozen_params:
+                                obj[k] = frozen_params[param_key]
+                            else:
+                                msg = f"Parameter {param_key} not found in frozen_param_fragments"
+                                if strict:
+                                    raise KeyError(msg)
+                                else:
+                                    self.logger.warning("[DataStates.llm] "+msg+" (skipped)")
+                            continue
+                    if isinstance(v, (dict, list)):
                         restore(v)
             elif isinstance(obj, list):
                 for i, item in enumerate(obj):
