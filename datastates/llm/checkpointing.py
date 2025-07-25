@@ -56,12 +56,14 @@ class Checkpointing:
             if self.first_ckpt_path is None:
                 #设置首次检查点路径
                 self.first_ckpt_path = path
+                print(f"----------------------首次检查点--------------------")
             else:
                 # 后续检查点，使用特殊标记替换frozen_param_fragments
                 if 'frozen_param_fragments' in state_dict:
                     state_dict['frozen_param_fragments'] = f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}frozen_param_fragments"
                 # 添加首次检查点路径到状态字典
                 state_dict['first_ckpt_path'] = self.first_ckpt_path
+                print(f"++++++++++++++++++++++++后续检查点++++++++++++++")
 
             # 标记module中的非lora参数
             i = 0

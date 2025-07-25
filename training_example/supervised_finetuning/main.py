@@ -429,7 +429,7 @@ def main():
 
     # 检查是否存在检查点文件
     import os
-    if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) >1000000000:
+    if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) >1000000000000:
         print_rank_0(f"Loading checkpoint from {checkpoint_dir}", args.global_rank)
         # 加载检查点
         load_path, client_state = model.load_checkpoint(checkpoint_dir, tag='checkpoint_bloomz-560m_onlylora_zero2_datastates_step_202', load_optimizer_states=True, load_lr_scheduler_states=True)

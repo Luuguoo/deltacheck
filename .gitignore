@@ -5,6 +5,7 @@ __pycache__
 */build/
 */*.egg-info
 */__pycache__
+all-files.txt
 training_example/alexnet/checkpoints/
 training_example/alexnet/gradients/
 training_example/alexnet/log/
