@@ -101,7 +101,7 @@ def compare_duplicates(dup1: List[Tuple[str, str]], dup2: List[Tuple[str, str]],
 def parse_args():
     parser = argparse.ArgumentParser(description="分析DeepSpeed检查点中的重复张量。")
     parser.add_argument("--ckpt", type=str, nargs='+', required=True, help="检查点文件路径，传入两个可进行检查点间重复分析")
-    parser.add_argument("--log-dir", type=str, default="./load_model_states_logs", help="日志保存目录")
+    parser.add_argument("--log-dir", type=str, default="./checkpoint_duplicate_analysis/", help="日志保存目录")
     return parser.parse_args()
 
 def main():

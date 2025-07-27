@@ -52,29 +52,29 @@ class Checkpointing:
             _start_tensor_offset = 0
             _end_tensor_offset = 0
 
+            # 所有检查点都需要替换frozen_param_fragments
+            if 'frozen_param_fragments' in state_dict:
+                state_dict['frozen_param_fragments'] = f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}module"
             # 判断是否是首次检查点
             if self.first_ckpt_path is None:
                 #设置首次检查点路径
                 self.first_ckpt_path = path
                 print(f"----------------------首次检查点--------------------")
             else:
-                # 后续检查点，使用特殊标记替换frozen_param_fragments
-                if 'frozen_param_fragments' in state_dict:
-                    state_dict['frozen_param_fragments'] = f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}frozen_param_fragments"
-                # 添加首次检查点路径到状态字典
+                # 后续检查点 添加首次检查点路径到状态字典
                 state_dict['first_ckpt_path'] = self.first_ckpt_path
                 print(f"++++++++++++++++++++++++后续检查点++++++++++++++")
 
-            # 标记module中的非lora参数
-            i = 0
-            if 'module' in state_dict:
-                for key in list(state_dict['module'].keys()):
-                    # 如果参数名不包含"lora"，则标记为从frozen_param_fragments恢复
-                    if 'lora' not in key and key != 'lm_head.weight':
-                        # 用特殊标记替换非 lora 参数，避免重复保存
-                        state_dict['module'][key] = f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}{key}"
-                        i += 1
-                        print(f"已过滤参数{i}：{key}")
+                # 标记module中的非lora参数
+                i = 0
+                if 'module' in state_dict:
+                    for key in list(state_dict['module'].keys()):
+                        # 如果参数名不包含"lora"，则标记为从frozen_param_fragments恢复
+                        if 'lora' not in key and key != 'lm_head.weight':
+                            # 用特殊标记替换非 lora 参数，避免重复保存
+                            state_dict['module'][key] = f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}{key}"
+                            i += 1
+                            print(f"已过滤参数{i}：{key}")
 
             # 解析状态字典
             def _parse_state(key, data):
@@ -221,31 +221,37 @@ class Checkpointing:
                 first_ckpt_path = data['first_ckpt_path']
                 print(f"first_ckpt_path:{first_ckpt_path}")
                 first_data = self._load_first_ckpt(first_ckpt_path)
-                frozen_params = first_data.get('frozen_param_fragments', {})
+                #从首次检查点中提取module
+                first_module = first_data.get('module', {})
                 
-                # 如果frozen_param_fragments是特殊标记，则从首次检查点恢复
-                if isinstance(data.get('frozen_param_fragments'), str) and data['frozen_param_fragments'].startswith(f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}"):
-                    data['frozen_param_fragments'] = frozen_params
-                    print("已从首次检查点恢复frozen_param_fragments。")
+                # 调用统一的 frozen 参数提取函数
+                frozen_params = self._extract_frozen_params(first_module)
+                # 恢复frozen_param_fragments
+                data['frozen_param_fragments'] = frozen_params
+
+                # 恢复module中非lora和非lm_head的参数
+                if 'module' in data:
+                    for key in list(data['module'].keys()):
+                        if 'lora' not in key and key != 'lm_head.weight':
+                            if key in frozen_params:
+                                data['module'][key] = frozen_params[key]
             else: # 首次检查点
-                fp = data.get('frozen_param_fragments', {})
-                frozen_params = fp if isinstance(fp, dict) else {}
-                if not isinstance(fp, dict):
-                    self.logger.warning("[DataStates.llm] 首次检查点缺少有效frozen_param_fragments字典。")
-            # ---- 恢复 module ------------------------------------------------------
-            if 'module' in data:
-                print("######## 开始恢复 module 中的冻结参数 ########")
-                self._restore_module_from_frozen(data['module'], frozen_params)
-                print("######## 完成恢复 ########")
+                first_module = data.get('module', {})
+
+                # 调用统一的 frozen 参数提取函数
+                frozen_params = self._extract_frozen_params(first_module)
+                # 恢复frozen_param_fragments
+                data['frozen_param_fragments'] = frozen_params
 
             self.logger.info(f"[DataStates.llm] Loaded checkpoint from {path}.")
             return data
         except Exception as exc:
             self.logger.error(f"[DataStates.llm][ERROR] Could not load {path}, exception: {exc}")
             sys.exit(-1)
+
     # 加载首次检查点的状态字典
     def _load_first_ckpt(self, path):
-        with open(path, 'rb') as f:  # >>> NEW: 使用 with 确保关闭
+        with open(path, 'rb') as f:  #使用 with 确保关闭
             f.seek(0)
             header_size_bytes = f.read(SIZE_UINT64)
             header_size = int.from_bytes(header_size_bytes, 'little')
@@ -259,8 +265,26 @@ class Checkpointing:
             # 对首次checkpoint也进行张量重建，防止只得到 TENSOR 字符串
             self._rehydrate_tensors(data, header, metadata_size, f)
         return data
+    
+    # 提取 frozen_param_fragments 的函数
+    def _extract_frozen_params(self, first_module: dict) -> dict:
+        # 提取除 lora 和 lm_head.weight 以外的参数
+        frozen_params = {
+            key: value for key, value in first_module.items()
+            if 'lora' not in key and key != 'lm_head.weight'
+        }
+
+        # 将 word_embeddings 张量值全置为 0
+        if "transformer.word_embeddings.weight" in frozen_params:
+            tensor = frozen_params["transformer.word_embeddings.weight"]
+            if isinstance(tensor, torch.Tensor):
+                frozen_params["transformer.word_embeddings.weight"] = torch.zeros_like(tensor)
+
+        return frozen_params
+
+
     # 递归恢复module中的非lora参数
-    def _restore_module_from_frozen(self, module, frozen_params, strict=True):  # >>> NEW: strict 选项
+    def _restore_module_from_frozen(self, module, frozen_params, strict=True):
         # 兼容不同占位符格式
         def _resolve_tensor_ref(ref: str):
             if ref.startswith(f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}"):
