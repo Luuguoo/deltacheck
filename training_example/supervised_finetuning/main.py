@@ -293,8 +293,8 @@ def main():
 #            print(f"{name} 不是 nn.Linear")
 
     # 打印模型参数名
-#    for name, param in model.named_parameters():
-#        print(name, param.requires_grad)
+    for name, param in model.named_parameters():
+        print(name, param.requires_grad)
 
 
     if args.compute_fp32_loss:
@@ -425,14 +425,14 @@ def main():
     print_rank_0(f"ppl: {perplexity}, loss: {eval_loss}", args.global_rank)
 
     # 指定检查点文件夹路径
-    checkpoint_dir = './checkpoints/bloomz/'
+    checkpoint_dir = './checkpoints/llama3/deltacheck/'
 
     # 检查是否存在检查点文件
     import os
-    if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) >1:
+    if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) >1000000:
         print_rank_0(f"Loading checkpoint from {checkpoint_dir}", args.global_rank)
         # 加载检查点
-        load_path, client_state = model.load_checkpoint(checkpoint_dir, tag='checkpoint_bloomz-560m_onlylora_zero2_datastates_step_1202', load_optimizer_states=True, load_lr_scheduler_states=True)
+        load_path, client_state = model.load_checkpoint(checkpoint_dir, tag='llama3_1B_onlylora_zero2_deltacheck_step_6002/', load_optimizer_states=True, load_lr_scheduler_states=True)
         if load_path is None:
             print_rank_0(f"Failed to load checkpoint from {checkpoint_dir}", args.global_rank)
         else:
@@ -473,9 +473,11 @@ def main():
             if torch.distributed.get_rank() == 0:
                 print_throughput(model.module, args, end - start,
                                  args.global_rank)
-            if model.global_steps % 100 == 2:
+            if model.global_steps % 2000 == 2:
                 start_checkpoint = time.time()
-                model.save_checkpoint('./checkpoints/bloomz/',tag=f'checkpoint_bloomz-560m_onlylora_zero2_datastates_step_{model.global_steps}')
+                #model.save_checkpoint('./checkpoints/llama3/deltacheck/',tag=f'llama3_1B_onlylora_zero2_deltacheck_step_{model.global_steps}')
+                #model.save_checkpoint('./checkpoints/bloomz/deltacheck/',tag=f'bloomz-560m_onlylora_zero2_deltacheck_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoints/opt1.3b/deltacheck/',tag=f'opt1.3b_onlylora_zero2_deltacheck_step_{model.global_steps}')
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 

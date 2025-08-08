@@ -54,7 +54,7 @@ class Checkpointing:
 
             # 所有检查点都需要替换frozen_param_fragments
             if 'frozen_param_fragments' in state_dict:
-                state_dict['frozen_param_fragments'] = f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}module"
+                state_dict['frozen_param_fragments'] = f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}"
             # 判断是否是首次检查点
             if self.first_ckpt_path is None:
                 #设置首次检查点路径
@@ -70,17 +70,17 @@ class Checkpointing:
                 if 'module' in state_dict:
                     for key in list(state_dict['module'].keys()):
                         # 如果参数名不包含"lora"，则标记为从frozen_param_fragments恢复
-                        if 'lora' not in key and key != 'lm_head.weight':
+                        if 'lora' not in key:
                             # 用特殊标记替换非 lora 参数，避免重复保存
-                            state_dict['module'][key] = f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}{key}"
+                            state_dict['module'][key] = f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}{key}"
                             i += 1
-                            print(f"已过滤参数{i}：{key}")
+                            #print(f"已过滤参数{i}：{key}")
 
             # 解析状态字典
             def _parse_state(key, data):
                 nonlocal _start_tensor_offset, _end_tensor_offset
                 try:
-                    if isinstance(data, str) and (data.startswith(f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}") or data.startswith(f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}")):
+                    if isinstance(data, str) and data.startswith(f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}"):
                          # 对于需要从frozen_param_fragments恢复的参数，只保存标记
                         snapshot = data
                     elif torch.is_tensor(data): # and data.device.type == 'cuda':
@@ -232,9 +232,11 @@ class Checkpointing:
                 # 恢复module中非lora和非lm_head的参数
                 if 'module' in data:
                     for key in list(data['module'].keys()):
-                        if 'lora' not in key and key != 'lm_head.weight':
-                            if key in frozen_params:
-                                data['module'][key] = frozen_params[key]
+                        #if key == 'lm_head.weight':
+                        #    data
+                        if 'lora' not in key:
+                            if key in first_module:
+                                data['module'][key] = first_module[key]
             else: # 首次检查点
                 first_module = data.get('module', {})
 
@@ -287,7 +289,7 @@ class Checkpointing:
     def _restore_module_from_frozen(self, module, frozen_params, strict=True):
         # 兼容不同占位符格式
         def _resolve_tensor_ref(ref: str):
-            if ref.startswith(f"RESTORE_FROM_FROZEN{KEY_SEPARATOR}"):
+            if ref.startswith(f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}"):
                 return ref.split(KEY_SEPARATOR, 1)[1]
             if ref.startswith(f"TENSOR{KEY_SEPARATOR}frozen_param_fragments{KEY_SEPARATOR}"):
                 return ref.split(KEY_SEPARATOR, 2)[2]

@@ -6,21 +6,21 @@
 OUTPUT=$1
 ZERO_STAGE=$2
 if [ "$OUTPUT" == "" ]; then
-    OUTPUT=./modeltest/output_step1_llama2_7b_lora
+    OUTPUT=./output/llama2-7b/
 fi
 if [ "$ZERO_STAGE" == "" ]; then
-    ZERO_STAGE=3
+    ZERO_STAGE=2
 fi
 mkdir -p $OUTPUT
 
 deepspeed main.py \
-   --data_path Dahoas/rm-static Dahoas/full-hh-rlhf Dahoas/synthetic-instruct-gptj-pairwise yitingxie/rlhf-reward-datasets \
+   --data_path /root/.cache/huggingface/datasets/Dahoas___full-hh-rlhf/default/0.0.0/75f72c304cfde536c03d1ecb0b63e564424338da/ \
    --data_split 2,4,4 \
-   --model_name_or_path meta-llama/Llama-2-7b-hf \
+   --model_name_or_path /var/lib/libvirt/vmdi/whl/model/huggingface/hub/models--meta-llama--Llama-2-7b-hf/snapshots/01c7f73d771dfac7d292323805ebc428287df4f9/ \
    --per_device_train_batch_size 4 \
    --per_device_eval_batch_size 4 \
    --max_seq_len 512 \
-   --learning_rate 9.65e-6 \
+   --learning_rate 5e-6 \
    --weight_decay 0. \
    --num_train_epochs 4  \
    --gradient_accumulation_steps 1 \
@@ -33,4 +33,4 @@ deepspeed main.py \
    --lora_dim 128 \
    --lora_module_name "layers." \
    --output_dir $OUTPUT \
-   &> $OUTPUT/training.log
+   &> $OUTPUT/restore_training.log

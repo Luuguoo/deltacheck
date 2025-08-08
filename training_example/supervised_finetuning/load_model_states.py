@@ -72,7 +72,8 @@ if __name__ == "__main__":
     #file_path = "/var/lib/libvirt/vmdi/whl/checkpoints/checkpoints/zero2_datastates_step_2/mp_rank_00_model_states.pt"
     #file_path = "./checkpoints/llama/llama3.2_1b_onlylora_zero2_datastates_step_102/mp_rank_00_model_states.pt"
     #file_path = "./checkpoints/bloomz/checkpoint_bloomz-560m_onlylora_zero2_datastates_step_202/mp_rank_00_model_states.pt"
-    file_path = "./checkpoints/bloomz_fullckpt/bloomz-560m_onlylora_zero2_datastates_step_2/mp_rank_00_model_states.pt"
+    #file_path = "./checkpoints/llama3/datastates/checkpoint_llama3_1B_onlylora_zero2_datastates_step_8002/mp_rank_00_model_states.pt"
+    file_path = "./checkpoints/opt1.3b/datastates/opt1.3b_onlylora_zero2_step_2002/mp_rank_00_model_states.pt"
 
     # 加载状态字典
     state = load_checkpoint(file_path, logger)
