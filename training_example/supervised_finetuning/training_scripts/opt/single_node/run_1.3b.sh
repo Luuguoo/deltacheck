@@ -6,7 +6,7 @@
 OUTPUT=$1
 ZERO_STAGE=$2
 if [ "$OUTPUT" == "" ]; then
-    OUTPUT=./output/opt1.3b/
+    OUTPUT=./output/opt1.3b/full/
 fi
 if [ "$ZERO_STAGE" == "" ]; then
     ZERO_STAGE=2
@@ -32,7 +32,4 @@ deepspeed main.py \
    --enable_tensorboard \
    --tensorboard_path $OUTPUT \
    --output_dir $OUTPUT \
-   --lora_dim 8 \
-   --lora_module_name decoder.layers. \
-   --only_optimize_lora \
-   &> $OUTPUT/opt1.3b.log
+   &> $OUTPUT/opt1.3b_full_zero2.log
