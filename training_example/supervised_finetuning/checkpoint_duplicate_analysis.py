@@ -105,6 +105,7 @@ def parse_args():
     return parser.parse_args()
 
 def main():
+    start_time = datetime.now()
     args = parse_args()
     os.makedirs(args.log_dir, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -130,6 +131,8 @@ def main():
         logger.error("只支持传入一个或两个检查点文件。")
 
     logger.info("检查点分析完成。")
+    end_time = datetime.now()
+    logger.info(f"总耗时: {end_time - start_time}")
 
 if __name__ == "__main__":
     main()
