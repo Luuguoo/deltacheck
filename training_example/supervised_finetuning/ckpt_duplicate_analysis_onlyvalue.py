@@ -182,22 +182,22 @@ def compare_tensor_pairs(tensor_dict1: Dict[str, torch.Tensor], tensor_dict2: Di
         all_duplicates.extend([(f"{dict1_label}[{name1}]", f"{dict1_label}[{name2}]") for name1, name2 in internal_duplicates1])
         all_duplicates.extend([(f"{dict2_label}[{name1}]", f"{dict2_label}[{name2}]") for name1, name2 in internal_duplicates2])
     
-    # 日志记录内部重复
-    logger.info(f"{pair_label} - {dict1_label}内部值重复个数: {len(internal_duplicates1)}")
-    if internal_duplicates1:
-        logger.info(f"{pair_label} - {dict1_label}内部值重复列表：")
-        for name1, name2 in sorted(internal_duplicates1):
-            logger.info(f"  - {dict1_label}[{name1}] 和 {dict1_label}[{name2}] (值相同)")
-    else:
-        logger.info(f"{pair_label} - {dict1_label}内部无值重复。")
+        # 日志记录内部重复
+        logger.info(f"{pair_label} - {dict1_label}内部值重复个数: {len(internal_duplicates1)}")
+        if internal_duplicates1:
+            logger.info(f"{pair_label} - {dict1_label}内部值重复列表：")
+            for name1, name2 in sorted(internal_duplicates1):
+                logger.info(f"  - {dict1_label}[{name1}] 和 {dict1_label}[{name2}] (值相同)")
+        else:
+            logger.info(f"{pair_label} - {dict1_label}内部无值重复。")
     
-    logger.info(f"{pair_label} - {dict2_label}内部值重复个数: {len(internal_duplicates2)}")
-    if internal_duplicates2:
-        logger.info(f"{pair_label} - {dict2_label}内部值重复列表：")
-        for name1, name2 in sorted(internal_duplicates2):
-            logger.info(f"  - {dict2_label}[{name1}] 和 {dict2_label}[{name2}] (值相同)")
-    else:
-        logger.info(f"{pair_label} - {dict2_label}内部无值重复。")
+        logger.info(f"{pair_label} - {dict2_label}内部值重复个数: {len(internal_duplicates2)}")
+        if internal_duplicates2:
+            logger.info(f"{pair_label} - {dict2_label}内部值重复列表：")
+            for name1, name2 in sorted(internal_duplicates2):
+                logger.info(f"  - {dict2_label}[{name1}] 和 {dict2_label}[{name2}] (值相同)")
+        else:
+            logger.info(f"{pair_label} - {dict2_label}内部无值重复。")
     
     # 步骤2: 找到跨字典哈希交集
     common_hashes = set(hash_to_names1.keys()) & set(hash_to_names2.keys())
@@ -262,8 +262,7 @@ def check_duplicates(state: Dict[str, Any], logger: logging.Logger) -> List[Tupl
     )
 
 # 对比两个检查点的重复张量结果
-def compare_duplicates(dup1: List[Tuple[str, str]], dup2: List[Tuple[str, str]], 
-                      state1: Dict[str, Any], state2: Dict[str, Any], logger: logging.Logger):
+def compare_duplicates(state1: Dict[str, Any], state2: Dict[str, Any], logger: logging.Logger):
     """
     直接比较两个检查点的 module 和 frozen_param_fragments 中的值重复张量（按值比较），
     跳过内部重复检测。
@@ -300,7 +299,7 @@ def compare_duplicates(dup1: List[Tuple[str, str]], dup2: List[Tuple[str, str]],
         skip_internal=True
     )
     all_cross_duplicates.extend(duplicates)
-    
+    ''' 
     # module1 vs frozen2
     duplicates = compare_tensor_pairs(
         module1, frozen_tensors2, module_names1, frozen_names2, 
@@ -318,7 +317,7 @@ def compare_duplicates(dup1: List[Tuple[str, str]], dup2: List[Tuple[str, str]],
         skip_internal=True
     )
     all_cross_duplicates.extend(duplicates)
-    
+    '''
     # frozen1 vs frozen2
     duplicates = compare_tensor_pairs(
         frozen_tensors1, frozen_tensors2, frozen_names1, frozen_names2, 
@@ -359,14 +358,12 @@ def main():
     elif len(ckpts) == 2:
         logger.info("\n========== 分析第一个检查点 ==========")
         state1 = load_ckpt(ckpts[0], logger)
-        dup1 = check_duplicates(state1, logger)
 
         logger.info("\n========== 分析第二个检查点 ==========")
         state2 = load_ckpt(ckpts[1], logger)
-        dup2 = check_duplicates(state2, logger)
 
         logger.info("\n========== 比较两个检查点的值重复张量 ==========")
-        compare_duplicates(dup1, dup2, state1, state2, logger)
+        compare_duplicates(state1, state2, logger)
     else:
         logger.error("只支持传入一个或两个检查点文件。")
 
