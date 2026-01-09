@@ -9,11 +9,11 @@ import pickle
 import json
 import ctypes
 import numpy as np
-sys.path.append('/home/lg/datastates/datastates/ckpt')
+sys.path.append('/home/whl/project/datastates/datastates/ckpt')
 from ckpt_engine import CkptEngine
-sys.path.append('/home/lg/datastates/datastates/llm')
+sys.path.append('/home/whl/project/datastates/datastates/llm')
 from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
-sys.path.append('/home/lg/datastates/datastates/utils')
+sys.path.append('/home/whl/project/datastates/datastates/utils')
 from datastates_logger import get_logger
 
 SIZE_UINT64 = ctypes.sizeof(ctypes.c_uint64)
@@ -43,7 +43,7 @@ class Checkpointing:
     # 后台保存检查点
     def save_background(self, state_dict: Union[dict, OrderedDict], path: str):
         try:
-            #sys.path.append('/home/lg/datastates-llm/datastates/llm')
+            #sys.path.append('/home/whl/project/datastates-llm/datastates/llm')
             from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             i = 0
@@ -136,7 +136,7 @@ class Checkpointing:
     # 加载检查点         
     def load(self, path: str, map_location=None):
         try:
-            #sys.path.append('/home/lg/datastates-llm/datastates/llm')
+            #sys.path.append('/home/whl/project/datastates-llm/datastates/llm')
             from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             f = open(path, 'rb')

@@ -1,3 +1,15 @@
+"""
+用于加载DeepSpeed检查点文件中的模型参数状态，
+并分析状态字典中`state['module']` 与 `state['frozen_param_fragments']` 两部分张量是否存在值相同的重复存储，
+支持两个检查点间的值重复张量对比分析，同时检测每个字典内部的值重复。
+
+本代码将重复检测抽象为“浅树的值等价叶子集检测”（Value-Equivalent Leaf Set Detection in Shallow Trees）问题模型。
+其中，`module` 和 `frozen_param_fragments` 被视为浅层树结构（高度通常为2，叶子节点为张量），
+目标是找出值相同（忽略键名）的张量对集，包括单检查点内、跨检查点以及每个字典内部的重复。
+单检查点重复检测将内部和跨字典重复统一返回；跨检查点比较直接对比两个检查点的 module 和 frozen_param_fragments，
+并跳过内部重复检测以聚焦跨检查点冗余，复杂度为 O(n1 + m1 + n2 + m2 + g' * s)。日志输出显式标注张量来源（如 `module[name]` 或 `检查点1 module[name]`），提高结果可读性。该方法通过哈希分组将比较复杂度从朴素的 O(n * m * s) 优化至 O(n + m + max(g, g1, g2) * s)（单检查点）或 O(n1 + m1 + n2 + m2 + g' * s)（跨检查点），其中 g, g1, g2, g' 为哈希冲突组大小，实现近似线性时间复杂度。灵感来源于符号回归中的 Zobrist 哈希、语法树指纹识别技术，以及模型匹配中的子树剪枝方法。并行化进一步降低了亿级参数模型的挂钟时间，该方法可无缝扩展到更深层次结构，有效缓解分布式训练中的检查点冗余问题。
+"""
+
 import os
 import argparse
 import logging
@@ -8,7 +20,8 @@ import torch
 import deepspeed
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
-from collections import defaultdict
+import collections
+import zlib
 
 def setup_log(log_file: str) -> logging.Logger:
     """创建日志记录器，输出到文件和控制台。"""
@@ -60,9 +73,9 @@ def get_tensor_from_frozen(frozen_dict: Any, path="") -> Dict[str, torch.Tensor]
     return tensors
 
 # 定义张量哈希函数（适用于float16张量）
-def tensor_hash(t: torch.Tensor) -> str:
-    """计算张量的SHA-256哈希值，用于快速预过滤。"""
-    return hashlib.sha256(t.cpu().numpy().tobytes()).hexdigest()
+def tensor_hash(t: torch.Tensor) -> int:
+    """计算张量的crc32哈希值，用于快速预过滤（更快常数，替换 SHA-256）。"""  # 修改：改为使用zlib.crc32哈希函数，返回int类型
+    return zlib.crc32(t.cpu().numpy().tobytes())
 
 # 抽象比较同一哈希值下张量对的函数
 def find_duplicates_in_group(tensor_dict1: Dict[str, torch.Tensor], tensor_dict2: Optional[Dict[str, torch.Tensor]], 
@@ -121,7 +134,7 @@ def compare_tensor_pairs(tensor_dict1: Dict[str, torch.Tensor], tensor_dict2: Di
                         dict1_label: str = "字典1", dict2_label: str = "字典2",
                         skip_internal: bool = False) -> List[Tuple[str, str]]:
     """
-    比较两个张量字典中值相同的张量对（按值比较），返回重复张量名称对，
+    比较两个张量字典中值相同的张量对（忽略键名），返回重复张量名称对，
     可选择检测每个字典内部的值重复。
 
     参数：
@@ -129,106 +142,150 @@ def compare_tensor_pairs(tensor_dict1: Dict[str, torch.Tensor], tensor_dict2: Di
     - names1, names2: 两个张量字典的键集
     - logger: 日志记录器
     - pair_label: 用于日志输出的标签，描述比较的张量对类型（如 "module 和 frozen_param_fragments" 或 "跨检查点"）
-    - dict1_label, dict2_label: 两个字典的标签，用于日志输出
+    - dict1_label, dict2_label: 两个字典的标签，用于日志输出（如 "module", "检查点1 module"）
     - skip_internal: 是否跳过字典内部重复检测（用于跨检查点比较）
     
     算法步骤：
-    1. 构建哈希到键的映射，基于值分组
-    2. 若不跳过，检测每个字典内部的哈希重复值
-    3. 对跨字典值重复的哈希组进行并行元过滤 + 值确认
+    1. 预分组：按形状 + dtype 分组
+    2. 在每个组内，如果组大小小，直接逐对对比；否则使用哈希
+    3. 若不跳过，检测每个字典内部的哈希重复值
+    4. 对跨字典值重复的哈希组进行并行元过滤 + 值确认
+    
     """
-    # 步骤1: 构建哈希到键的映射
-    hash_to_names1 = defaultdict(list)
-    hash_to_names2 = defaultdict(list)
-    
-    # 计算 tensor_dict1 的哈希
-    for name in names1:
-        tensor = tensor_dict1[name]
-        hash_value = tensor_hash(tensor)
-        hash_to_names1[hash_value].append(name)
-    
-    # 计算 tensor_dict2 的哈希
-    for name in names2:
-        tensor = tensor_dict2[name]
-        hash_value = tensor_hash(tensor)
-        hash_to_names2[hash_value].append(name)
-    
-    # 存储包含内部和跨字典重复
+    # 修改：初始化返回值，包含内部和跨字典重复
     all_duplicates = []
     
-    # 检测每个字典内部的哈希重复值
+    # 修改：预分组 - 按 (shape, dtype) 分组，减少不必要比较
+    group_key = lambda t: (tuple(t.shape), t.dtype)  # 形状元组 + dtype 作为键
+    group1 = collections.defaultdict(list)
+    group2 = collections.defaultdict(list)
+    
+    for name in names1:
+        tensor = tensor_dict1[name]
+        key = group_key(tensor)
+        group1[key].append(name)
+    
+    for name in names2:
+        tensor = tensor_dict2[name]
+        key = group_key(tensor)
+        group2[key].append(name)
+    
+    # 修改：共同组键（仅在共同组内比较）
+    common_groups = set(group1.keys()) & set(group2.keys())
+    
+    # 修改：检测每个字典内部的重复值（可跳过）
     internal_duplicates1 = []
     internal_duplicates2 = []
-
+    
     if not skip_internal:
-        def process_internal_duplicates(hash_to_names, tensor_dict, label):
-            """并行处理字典内部重复。"""
+        def process_internal_duplicates(group, tensor_dict, label):
+            """处理字典内部重复，按组并行。"""
             duplicates = []
-            # 只处理有重复哈希的组
-            hash_values = [h for h, names in hash_to_names.items() if len(names) > 1]
-            with ThreadPoolExecutor(max_workers=8) as executor:
-                results = executor.map(
-                    lambda h: find_duplicates_in_group(tensor_dict, None, hash_to_names[h], None, is_internal=True),
-                    hash_values
-                )
-                for local_duplicates in results:
-                    duplicates.extend(local_duplicates)
+            for key in group:
+                names = group[key]
+                if len(names) > 1:
+                    local_dups = find_duplicates_in_group(tensor_dict, None, names, None, is_internal=True)
+                    duplicates.extend(local_dups)
             return duplicates
         
-        internal_duplicates1 = process_internal_duplicates(hash_to_names1, tensor_dict1, dict1_label)
-        internal_duplicates2 = process_internal_duplicates(hash_to_names2, tensor_dict2, dict2_label)
+        internal_duplicates1 = process_internal_duplicates(group1, tensor_dict1, dict1_label)
+        internal_duplicates2 = process_internal_duplicates(group2, tensor_dict2, dict2_label)
         
-        # 将内部重复加入总重复列表
+        # 修改：将内部重复加入总重复列表
         all_duplicates.extend([(f"{dict1_label}[{name1}]", f"{dict1_label}[{name2}]") for name1, name2 in internal_duplicates1])
         all_duplicates.extend([(f"{dict2_label}[{name1}]", f"{dict2_label}[{name2}]") for name1, name2 in internal_duplicates2])
     
-        # 日志记录内部重复
-        logger.info(f"{pair_label} - {dict1_label}内部值重复个数: {len(internal_duplicates1)}")
-        if internal_duplicates1:
-            logger.info(f"{pair_label} - {dict1_label}内部值重复列表：")
-            for name1, name2 in sorted(internal_duplicates1):
-                logger.info(f"  - {dict1_label}[{name1}] 和 {dict1_label}[{name2}] (值相同)")
-        else:
-            logger.info(f"{pair_label} - {dict1_label}内部无值重复。")
+    # 日志记录内部重复
+    logger.info(f"{pair_label} - {dict1_label}内部值重复个数: {len(internal_duplicates1)}")
+    if internal_duplicates1:
+        logger.info(f"{pair_label} - {dict1_label}内部值重复列表：")
+        for name1, name2 in sorted(internal_duplicates1):
+            logger.info(f"  - {dict1_label}[{name1}] 和 {dict1_label}[{name2}] (值相同)")
+    else:
+        logger.info(f"{pair_label} - {dict1_label}内部无值重复。")
     
-        logger.info(f"{pair_label} - {dict2_label}内部值重复个数: {len(internal_duplicates2)}")
-        if internal_duplicates2:
-            logger.info(f"{pair_label} - {dict2_label}内部值重复列表：")
-            for name1, name2 in sorted(internal_duplicates2):
-                logger.info(f"  - {dict2_label}[{name1}] 和 {dict2_label}[{name2}] (值相同)")
-        else:
-            logger.info(f"{pair_label} - {dict2_label}内部无值重复。")
+    logger.info(f"{pair_label} - {dict2_label}内部值重复个数: {len(internal_duplicates2)}")
+    if internal_duplicates2:
+        logger.info(f"{pair_label} - {dict2_label}内部值重复列表：")
+        for name1, name2 in sorted(internal_duplicates2):
+            logger.info(f"  - {dict2_label}[{name1}] 和 {dict2_label}[{name2}] (值相同)")
+    else:
+        logger.info(f"{pair_label} - {dict2_label}内部无值重复。")
     
-    # 步骤2: 找到跨字典哈希交集
-    common_hashes = set(hash_to_names1.keys()) & set(hash_to_names2.keys())
-    
-    if not common_hashes:
-        logger.info(f"无跨字典{pair_label}值重复。")
-        return all_duplicates
-    
-    # 步骤3: 并行处理跨字典哈希交集
+    # 修改：跨字典重复 - 按组处理
     cross_duplicates = []
-    with ThreadPoolExecutor(max_workers=8) as executor:
-        results = executor.map(
-            lambda h: find_duplicates_in_group(tensor_dict1, tensor_dict2, 
-                                             hash_to_names1[h], hash_to_names2[h], 
-                                             is_internal=False),
-            common_hashes
-        )
-        for local_duplicates in results:
-            cross_duplicates.extend(local_duplicates)
+    equivalence_groups = collections.defaultdict(list)  # 修改：识别等价类，键为第一个张量的哈希或代表
     
-    # 将跨字典重复加入总重复列表，添加字典标签
-    all_duplicates.extend([(f"{dict1_label}[{name1}]", f"{dict2_label}[{name2}]") for name1, name2 in cross_duplicates])
+    for key in common_groups:
+        names1_group = group1[key]
+        names2_group = group2[key]
+        
+        n_group, m_group = len(names1_group), len(names2_group)
+        
+        # 修改：如果组大小小（n_group * m_group < 100），直接逐对对比；否则使用哈希
+        if n_group * m_group < 100:  # 修改：阈值可调整，根据经验
+            local_dups = find_duplicates_in_group(tensor_dict1, tensor_dict2, names1_group, names2_group, is_internal=False)
+            cross_duplicates.extend(local_dups)
+        else:
+            # 使用哈希分组
+            hash_to_names1_group = collections.defaultdict(list)
+            for name in names1_group:
+                hash_value = tensor_hash(tensor_dict1[name])
+                hash_to_names1_group[hash_value].append(name)
+            
+            hash_to_names2_group = collections.defaultdict(list)
+            for name in names2_group:
+                hash_value = tensor_hash(tensor_dict2[name])
+                hash_to_names2_group[hash_value].append(name)
+            
+            common_hashes_group = set(hash_to_names1_group.keys()) & set(hash_to_names2_group.keys())
+            
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                results = executor.map(
+                    lambda h: find_duplicates_in_group(tensor_dict1, tensor_dict2, 
+                                                     hash_to_names1_group[h], hash_to_names2_group[h], 
+                                                     is_internal=False),
+                    common_hashes_group
+                )
+                for local_dups in results:
+                    cross_duplicates.extend(local_dups)
     
-    # 日志记录跨字典重复
-    logger.info(f"跨字典{pair_label}值重复个数: {len(cross_duplicates)}")
-    if cross_duplicates:
-        logger.info(f"跨字典{pair_label}值重复列表：")
-        for name1, name2 in sorted(cross_duplicates):
-            logger.info(f"  - {dict1_label}[{name1}] 和 {dict2_label}[{name2}] (值相同)")
+    # 修改：识别等价类 - 构建图，找出连通组件（等价类）
+    graph = collections.defaultdict(set)
+    for name1, name2 in cross_duplicates:
+        graph[name1].add(name2)
+        graph[name2].add(name1)
+    
+    visited = set()
+    equivalence_classes = []
+    for name in graph:
+        if name not in visited:
+            component = set()
+            stack = [name]
+            while stack:
+                node = stack.pop()
+                if node not in visited:
+                    visited.add(node)
+                    component.add(node)
+                    stack.extend(graph[node] - visited)
+            if len(component) > 1:  # 只记录有重复的组
+                equivalence_classes.append(sorted(component))
+    
+    # 修改：重复个数为等价类数量
+    repeat_count = len(equivalence_classes)
+    
+    # 修改：打印等价类
+    logger.info(f"跨字典{pair_label}值重复个数: {repeat_count}")
+    if equivalence_classes:
+        logger.info(f"跨字典{pair_label}值重复组列表：")
+        for group in sorted(equivalence_classes, key=lambda g: g[0]):
+            group_str = ", ".join(f"{dict1_label if name in names1 else dict2_label}[{name}]" for name in group)
+            logger.info(f"  - 等价组: {group_str} (值相同)")
     else:
         logger.info(f"无跨字典{pair_label}值重复。")
+    
+    # 修改：将跨字典重复加入总重复列表（使用pair形式，但用户可根据需要调整）
+    all_duplicates.extend([(f"{dict1_label}[{name1}]", f"{dict2_label}[{name2}]") for name1, name2 in cross_duplicates])
     
     return all_duplicates
 
@@ -262,11 +319,12 @@ def check_duplicates(state: Dict[str, Any], logger: logging.Logger) -> List[Tupl
     )
 
 # 对比两个检查点的重复张量结果
-def compare_duplicates(state1: Dict[str, Any], state2: Dict[str, Any], logger: logging.Logger):
+def compare_duplicates(dup1: List[Tuple[str, str]], dup2: List[Tuple[str, str]], 
+                      state1: Dict[str, Any], state2: Dict[str, Any], logger: logging.Logger):
     """
-    直接比较两个检查点的 module 和 frozen_param_fragments 中的值重复张量（按值比较），
+    直接比较两个检查点的 module 和 frozen_param_fragments 中的值重复张量（忽略键名），
     跳过内部重复检测。
-    直接比较 module 和 frozen 的所有组合，跳过内部重复检测，添加字典标签。
+    修改：直接比较所有组合，跳过内部重复检测，添加字典标签。
     """
     if "module" not in state1 or "frozen_param_fragments" not in state1 or \
        "module" not in state2 or "frozen_param_fragments" not in state2:
@@ -288,7 +346,7 @@ def compare_duplicates(state1: Dict[str, Any], state2: Dict[str, Any], logger: l
     logger.info(f"检查点2 module 张量数: {len(module_names2)}")
     logger.info(f"检查点2 frozen_param_fragments 张量数: {len(frozen_names2)}")
     
-    # 直接比较所有组合，跳过内部重复检测
+    # 修改：直接比较所有组合，跳过内部重复检测
     all_cross_duplicates = []
     
     # module1 vs module2
@@ -299,7 +357,7 @@ def compare_duplicates(state1: Dict[str, Any], state2: Dict[str, Any], logger: l
         skip_internal=True
     )
     all_cross_duplicates.extend(duplicates)
-    ''' 
+    '''
     # module1 vs frozen2
     duplicates = compare_tensor_pairs(
         module1, frozen_tensors2, module_names1, frozen_names2, 
@@ -358,12 +416,14 @@ def main():
     elif len(ckpts) == 2:
         logger.info("\n========== 分析第一个检查点 ==========")
         state1 = load_ckpt(ckpts[0], logger)
+        dup1 = check_duplicates(state1, logger)
 
         logger.info("\n========== 分析第二个检查点 ==========")
         state2 = load_ckpt(ckpts[1], logger)
+        dup2 = check_duplicates(state2, logger)
 
         logger.info("\n========== 比较两个检查点的值重复张量 ==========")
-        compare_duplicates(state1, state2, logger)
+        compare_duplicates(dup1, dup2, state1, state2, logger)
     else:
         logger.error("只支持传入一个或两个检查点文件。")
 

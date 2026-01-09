@@ -3,7 +3,7 @@ import torch
 import time
 import sys
 import os
-sys.path.append('/home/lg/datastates/datastates/utils')
+sys.path.append('/home/whl/project/datastates/datastates/utils')
 from datastates_logger import get_logger
 
 # CkptEngine 类，用于管理一个 C++ 端实现的检查点引擎

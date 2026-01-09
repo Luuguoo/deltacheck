@@ -9,11 +9,11 @@ import pickle
 import json
 import ctypes
 import numpy as np
-sys.path.append('/home/lg/datastates/datastates/ckpt')
+sys.path.append('/home/whl/project/datastates/datastates/ckpt')
 from ckpt_engine import CkptEngine
-sys.path.append('/home/lg/datastates/datastates/llm')
+sys.path.append('/home/whl/project/datastates/datastates/llm')
 from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
-sys.path.append('/home/lg/datastates/datastates/utils')
+sys.path.append('/home/whl/project/datastates/datastates/utils')
 from datastates_logger import get_logger
 
 SIZE_UINT64 = ctypes.sizeof(ctypes.c_uint64)

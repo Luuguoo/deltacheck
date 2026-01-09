@@ -6,20 +6,20 @@
 OUTPUT=$1
 ZERO_STAGE=$2
 if [ "$OUTPUT" == "" ]; then
-    OUTPUT=./modeltest/output_step1_llama2_7b
+    OUTPUT=./output/llama2-7b/
 fi
 if [ "$ZERO_STAGE" == "" ]; then
-    ZERO_STAGE=3
+    ZERO_STAGE=2
 fi
 mkdir -p $OUTPUT
 
 deepspeed main.py \
-   --data_path Dahoas/rm-static Dahoas/full-hh-rlhf Dahoas/synthetic-instruct-gptj-pairwise yitingxie/rlhf-reward-datasets \
+   --data_path /home/whl/download/huggingface/datasets/Dahoas/full-hh-rlhf/ \
    --data_split 2,4,4 \
-   --model_name_or_path meta-llama/Llama-2-7b-hf \
-   --per_device_train_batch_size 2 \
-   --per_device_eval_batch_size 2 \
-   --max_seq_len 256 \
+   --model_name_or_path /home/whl/download/huggingface/model/meta-llama/Llama-2-7b-hf \
+   --per_device_train_batch_size 4 \
+   --per_device_eval_batch_size 4 \
+   --max_seq_len 512 \
    --learning_rate 9.65e-6 \
    --weight_decay 0. \
    --num_train_epochs 4  \
@@ -30,5 +30,7 @@ deepspeed main.py \
    --gradient_checkpointing \
    --zero_stage $ZERO_STAGE \
    --deepspeed \
+   --lora_dim 8 \
+   --lora_module_name "layers." \
    --output_dir $OUTPUT \
-   &> $OUTPUT/training.log
+   &> $OUTPUT/checkpoint_deltacheck_training0831.log

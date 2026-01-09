@@ -6,7 +6,7 @@
 OUTPUT=$1
 ZERO_STAGE=$2
 if [ "$OUTPUT" == "" ]; then
-    OUTPUT=./output/llama3/
+    OUTPUT=./outputs/Qwen/
 fi
 if [ "$ZERO_STAGE" == "" ]; then
     ZERO_STAGE=2
@@ -14,15 +14,15 @@ fi
 mkdir -p $OUTPUT
 
 deepspeed main.py \
-   --data_path /root/.cache/huggingface/datasets/Dahoas___full-hh-rlhf/default/0.0.0/75f72c304cfde536c03d1ecb0b63e564424338da/ \
-   --data_split 2,4,4 \
-   --model_name_or_path /var/lib/libvirt/vmdi/whl/model/huggingface/hub/models--meta-llama--Llama-3.2-1B/snapshots/4e20de362430cd3b72f300e6b0f18e50e7166e08/ \
-   --per_device_train_batch_size 4 \
-   --per_device_eval_batch_size 4 \
+   --data_path /home/whl/download/huggingface/datasets/Dahoas/full-hh-rlhf/ /home/whl/download/huggingface/datasets/Dahoas/rm-static/ /home/whl/download/huggingface/datasets/Dahoas/synthetic-instruct-gptj-pairwise/ /home/whl/download/huggingface/datasets/yitingxie/rlhf-reward-datasets/ \
+   --data_split 6,2,2 \
+   --model_name_or_path /home/whl/download/huggingface/model/Qwen/Qwen3-1.7B/ \
+   --per_device_train_batch_size 16 \
+   --per_device_eval_batch_size 16 \
    --max_seq_len 512 \
    --learning_rate 9.65e-6 \
    --weight_decay 0. \
-   --num_train_epochs 16 \
+   --num_train_epochs 12 \
    --gradient_accumulation_steps 1 \
    --lr_scheduler_type cosine \
    --num_warmup_steps 0 \
@@ -35,4 +35,4 @@ deepspeed main.py \
    --lora_dim 8 \
    --lora_module_name layers. \
    --only_optimize_lora \
-   &> $OUTPUT/restore_llama-3.2-1B_onlylora.log
+   &> $OUTPUT/ckpt_lora_analyzer_Qwen3-1.7B_1226.log

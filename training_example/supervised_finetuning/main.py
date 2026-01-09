@@ -34,6 +34,22 @@ from peft import LoraConfig, get_peft_model
 
 import torch.nn as nn
 
+import os
+
+#from lora_change_tracker.tracker import LoRAChangeTracker
+#from lora_change_tracker.HMM_Lookup_Predictor import HMMLookupPredictor
+#from HMM.hmm_predictor import OnlineHMMPredictor
+
+from lora_change_tracker.tracker_qkv import LoRAChangeTracker
+from lora_change_tracker.lora_freezer import LoRAFreezeController
+import csv
+
+from datetime import datetime
+import time
+import json
+
+
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description=
@@ -160,7 +176,7 @@ def parse_args():
                         help='Enable ZeRO Offload techniques.')
     parser.add_argument('--dtype',
                         type=str,
-                        default='fp16',
+                        default='bf16',
                         choices=['fp16', 'bf16'],
                         help='Training data type')
     parser.add_argument(
@@ -236,6 +252,8 @@ def count_lora_parameters(model, force_optimize_params=[]):
     return lora_params
 
 def main():
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     args = parse_args()
 
     if args.local_rank == -1:
@@ -387,6 +405,10 @@ def main():
             perplexity = float("inf")
         return perplexity, losses.item()
 
+    def get_timestamp():
+        # 返回 [YYYY-MM-DD HH:MM:SS,mmm] 格式的时间戳
+        return datetime.now().strftime('%Y-%m-%d %H:%M:%S,%f')[:-3]
+
     # Split weights in two groups, one with weight decay and the other not.
     optimizer_grouped_parameters = get_optimizer_grouped_parameters(
         model, args.weight_decay, args.lora_learning_rate)
@@ -425,14 +447,48 @@ def main():
     print_rank_0(f"ppl: {perplexity}, loss: {eval_loss}", args.global_rank)
 
     # 指定检查点文件夹路径
-    checkpoint_dir = './checkpoints/bloomz/deltacheck/'
+    checkpoint_dir = './checkpoints/bloomz-560m/datastates_exclude/'
+
+# === 初始化追踪器 ===
+    tracker = None
+    #if args.global_rank == 0:
+    mode = 'gradient_norm'
+    print(f"Initializing LoRA Tracker in mode: {mode}")
+        
+    tracker = LoRAChangeTracker(
+        output_dir='./lora_analysis_logs',
+        model_name="opt6.7B",   # 传入模型名
+        enabled=True,             # 开启选项 
+        monitor_mode=mode,
+        abs_threshold=1e-5,
+        rel_threshold=1e-4,
+        plot_interval=200,   # 每 200 步画一次图
+        measure_interval=50  # 每 50 步才采集一次梯度
+    )
+
+    # ===  初始化冻结控制器 ===
+    # 所有 Rank 都需要初始化 freezer 对象，以便调用 execute_freeze
+
+    freeze_config = {
+        'Bottom': ['Q', 'K']  # 自动映射到 q_proj, k_proj
+    }
+
+    freezer = LoRAFreezeController(
+        output_dir='./lora_analysis_logs', 
+        freeze_config=freeze_config,
+        enable_freeze=True,                # 设置为 True 开启测试
+        freeze_step=4124,                  # 在 Step xxxx 触发
+        model_type='opt6.7B',
+        total_layers=32                    # OPT-1.3B
+    )
+    # 增加一个标记，防止重复冻结
+    model.has_frozen_kq = False
 
     # 检查是否存在检查点文件
-    import os
     if os.path.exists(checkpoint_dir) and len(os.listdir(checkpoint_dir)) >100000:
         print_rank_0(f"Loading checkpoint from {checkpoint_dir}", args.global_rank)
         # 加载检查点
-        load_path, client_state = model.load_checkpoint(checkpoint_dir, tag='bloomz-560m_onlylora_zero2_deltacheck_step_10002/', load_optimizer_states=True, load_lr_scheduler_states=True)
+        load_path, client_state = model.load_checkpoint(checkpoint_dir, tag='bloomz-560m_onlylora_zero2_datastates_step_602/', load_optimizer_states=True, load_lr_scheduler_states=True)
         if load_path is None:
             print_rank_0(f"Failed to load checkpoint from {checkpoint_dir}", args.global_rank)
         else:
@@ -449,9 +505,37 @@ def main():
             f"Beginning of Epoch {epoch+1}/{args.num_train_epochs}, Total Micro Batches {len(train_dataloader)}",
             args.global_rank)
         model.train()
-        import time
+        
         for step, batch in enumerate(train_dataloader):
+            print_rank_0(f"[{get_timestamp()}][训练迭代]Step:{model.global_steps} Step Start------------------", args.global_rank)
             start = time.time()
+
+            current_step = model.global_steps
+
+            # 检查并执行冻结 (所有 Rank 必须同步执行)
+            # 逻辑：开启冻结开关 AND 到达时间 AND 还没冻过
+            if freezer.enable_freeze and model.global_steps >= freezer.freeze_step and not model.has_frozen_kq:
+                
+                # 为了防止 DeepSpeed 进程不同步，先设置个 Barrier
+                if torch.distributed.is_initialized():
+                    torch.distributed.barrier()
+                
+                if args.global_rank == 0:
+                    print(f"Global Rank {args.global_rank}: Executing Freeze...")
+                
+                # 调用 freezer 的核心逻辑 (含耗时打印)
+                # 传入 model.module 以绕过 DeepSpeed 包装，直接操作参数
+                freezer.execute_freeze(model.module)
+                
+                # 标记已完成
+                model.has_frozen_kq = True
+                
+                # 再次 Barrier 确保大家都冻结完了再继续
+                if torch.distributed.is_initialized():
+                    torch.distributed.barrier()
+                    
+            # ===============================
+
             batch = to_device(batch, device)
             #outputs = model(batch, use_cache=False)  # PipelineModule 前向传播
             outputs = model(**batch, use_cache=False)
@@ -466,19 +550,25 @@ def main():
             model.backward(loss)
             end_backward = time.time()
             backward_time = end_backward - start_backward
-            print_rank_0(f"[训练迭代]Step:{model.global_steps} Backward pass time: {backward_time} seconds", args.global_rank)
-
+            print_rank_0(f"[{get_timestamp()}][训练迭代]Step:{model.global_steps} Backward pass time: {backward_time} seconds", args.global_rank)
+            # 记录参数变化 ===
+            if tracker is not None:
+                tracker.step(model.module, model.global_steps)
+            # ============================
             model.step()
             end = time.time()
+
             if torch.distributed.get_rank() == 0:
                 print_throughput(model.module, args, end - start,
                                  args.global_rank)
-            if model.global_steps % 2000 == 2:
+            #if model.global_steps == 20 or model.global_steps == 60:
+            if model.global_steps % 100 == 2000:
                 start_checkpoint = time.time()
                 #model.save_checkpoint('./checkpoints/llama3/deltacheck/',tag=f'llama3_1B_onlylora_zero2_deltacheck_step_{model.global_steps}')
-                #model.save_checkpoint('./checkpoints/bloomz/deltacheck/',tag=f'bloomz-560m_onlylora_zero2_deltacheck_step_{model.global_steps}')
-                #model.save_checkpoint('./checkpoints/opt1.3b/deltacheck/',tag=f'opt1.3b_onlylora_zero2_deltacheck_step_{model.global_steps}')
-                model.save_checkpoint('/var/lib/libvirt/vmdi/whl/checkpoints/new/bloomz/full/',tag=f'bloomz560m_full_zero2_datastates_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoint2/opt13B/datastates/',tag=f'opt13B_zero2_datastates_step_{model.global_steps}')
+                #model.save_checkpoint('./checkpoints/bloomz-560m/datastates_lorachange/',tag=f'bloomz-560m_onlylora_zero2_datastates_step_{model.global_steps}')
+                #model.save_checkpoint('./checkpoints/opt6.3b/datastates/',tag=f'opt6.7b_onlylora_zero2_datastates_step_{model.global_steps}')
+                
                 end_checkpoint = time.time()
                 print_rank_0(f"Checkpoint saving time: {end_checkpoint - start_checkpoint} seconds", args.global_rank)
 
@@ -488,14 +578,28 @@ def main():
             args.global_rank)
         perplexity, eval_loss = evaluation(model, eval_dataloader)
         print_rank_0(f"ppl: {perplexity}, loss: {eval_loss}", args.global_rank)
+
+        #  记录到 Freezer 图表中 (仅 Rank 0)
+        if args.global_rank == 0 and freezer is not None:
+            freezer.update_and_monitor(model, model.global_steps, perplexity, eval_loss)
+
         model.tput_timer.update_epoch_count()
 
     if args.output_dir is not None:
         print_rank_0('saving the final model ...', args.global_rank)
         model = convert_lora_to_linear_layer(model)
 
+        final_model_dir = os.path.join(args.output_dir, f"model_output_{timestamp}")
+        os.makedirs(final_model_dir, exist_ok=True)
+
         if args.global_rank == 0:
+            # 保存原始 output_dir
+            original_output_dir = args.output_dir
+            # 临时修改为最终模型目录
+            args.output_dir = final_model_dir
             save_hf_format(model, tokenizer, args)
+            # 恢复目录
+            args.output_dir = original_output_dir
 
         if args.zero_stage == 3:
             # For zero stage 3, each gpu only has a part of the model, so we need a special save function
@@ -503,7 +607,10 @@ def main():
                                   args.global_rank,
                                   args.output_dir,
                                   zero_stage=args.zero_stage)
-
+    
+    #tracker.finalize()  # 训练结束 保存 CSV + 曲线图
+    if torch.distributed.get_rank() == 0 and tracker is not None:
+        tracker.finalize(close_writer=False)
 
 if __name__ == "__main__":
     main()

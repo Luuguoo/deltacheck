@@ -6,7 +6,7 @@
 OUTPUT=$1
 ZERO_STAGE=$2
 if [ "$OUTPUT" == "" ]; then
-    OUTPUT=./output/opt1.3b/full/
+    OUTPUT=./outputs/opt1.3b/full/
 fi
 if [ "$ZERO_STAGE" == "" ]; then
     ZERO_STAGE=2
@@ -14,11 +14,11 @@ fi
 mkdir -p $OUTPUT
 
 deepspeed main.py \
-   --data_path /root/.cache/huggingface/datasets/Dahoas___full-hh-rlhf/default/0.0.0/75f72c304cfde536c03d1ecb0b63e564424338da/ \
+   --data_path /home/whl/download/huggingface/datasets/Dahoas/full-hh-rlhf/ \
    --data_split 2,4,4 \
-   --model_name_or_path /var/lib/libvirt/vmdi/whl/model/huggingface/hub/models--facebook--opt-1.3b/snapshots/3f5c25d0bc631cb57ac65913f76e22c2dfb61d62/ \
-   --per_device_train_batch_size 4 \
-   --per_device_eval_batch_size 4 \
+   --model_name_or_path /home/whl/download/huggingface/model/facebook/opt-1.3b/ \
+   --per_device_train_batch_size 8 \
+   --per_device_eval_batch_size 8 \
    --max_seq_len 512 \
    --learning_rate 9.65e-6 \
    --weight_decay 0. \
@@ -32,4 +32,4 @@ deepspeed main.py \
    --enable_tensorboard \
    --tensorboard_path $OUTPUT \
    --output_dir $OUTPUT \
-   &> $OUTPUT/opt1.3b_full_zero2.log
+   &> $OUTPUT/opt1.3b_full_zero2_test1125.log

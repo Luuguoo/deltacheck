@@ -14,9 +14,9 @@ fi
 mkdir -p $OUTPUT
 
 deepspeed main.py \
-   --data_path /root/.cache/huggingface/datasets/Dahoas___full-hh-rlhf/default/0.0.0/75f72c304cfde536c03d1ecb0b63e564424338da/ \
+   --data_path /home/whl/download/huggingface/datasets/Dahoas/full-hh-rlhf/ \
    --data_split 2,4,4 \
-   --model_name_or_path /var/lib/libvirt/vmdi/whl/model/huggingface/hub/models--meta-llama--Llama-3.2-1B/snapshots/4e20de362430cd3b72f300e6b0f18e50e7166e08/ \
+   --model_name_or_path /home/whl/download/huggingface/model/meta-llama/Llama-3.2-1B/ \
    --per_device_train_batch_size 4 \
    --per_device_eval_batch_size 4 \
    --max_seq_len 512 \

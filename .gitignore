@@ -11,6 +11,9 @@ training_example/alexnet/gradients/
 training_example/alexnet/log/
 training_example/supervised_finetuning/checkpoints/
 training_example/supervised_finetuning/output/
+training_example/supervised_finetuning/outputs/
 training_example/supervised_finetuning/load_model_states_logs/
 training_example/supervised_finetuning/README.md
 training_example/supervised_finetuning/checkpoint_duplicate_analysis/
+training_example/supervised_finetuning/checkpoint2/
+training_example/supervised_finetuning/lora_analysis_logs/

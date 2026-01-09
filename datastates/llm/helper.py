@@ -1,5 +1,5 @@
 import sys
-sys.path.append('/home/lg/datastates')
+sys.path.append('/home/whl/project/datastates')
 from datastates.llm.deepspeed.helper import parse_ds_config, get_ds_checkpoint_version
 
 HOST_CACHE_SIZE="host_cache_size"

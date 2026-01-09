@@ -1,0 +1,622 @@
+2025-11-07 19:21:26,935 - OptimizerStateLoader - INFO - ==== 开始加载优化器状态文件 ====
+2025-11-07 19:21:26,935 - OptimizerStateLoader - INFO - 加载文件: ./checkpoints/bloomz-560m/datastates/bloomz-560m_onlylora_zero2_datastates_step_202/zero_pp_rank_0_mp_rank_00_optim_states.pt
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO - 打印state:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO - optimizer_state_dict:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -   loss_scaler:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -     <deepspeed.runtime.fp16.loss_scaler.DynamicLossScaler object at 0x7a9800424550>
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -   dynamic_loss_scale:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -     True
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -   overflow:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -     False
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -   clip_grad:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -     1.0
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -   base_optimizer_state:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -     state:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -       0:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -         step:
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -           201
+2025-11-07 19:21:27,053 - OptimizerStateLoader - INFO -         exp_avg:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           tensor([ 5.5996e-07, -5.1198e-07,  2.5932e-07,  ...,  2.4774e-05,
+         6.9355e-05,  6.0445e-05])
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -         exp_avg_sq:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           tensor([1.8826e-10, 1.7396e-10, 2.6486e-10,  ..., 1.6683e-07, 1.1321e-07,
+        7.6626e-08])
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -     param_groups:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -       [0]:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -         weight_decay:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           0.0
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -         lr:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           0.0004999752018966244
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -         bias_correction:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           True
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -         betas:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           (0.9, 0.95)
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -         eps:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           1e-08
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -         initial_lr:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           0.0005
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -         step:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           0
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -         params:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -           [0]:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -             0
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -   single_partition_of_fp32_groups:
+2025-11-07 19:21:27,056 - OptimizerStateLoader - INFO -     [0]:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       tensor([ 0.0402, -0.3257, -0.1952,  ..., -0.0078, -0.0100,  0.0106])
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -   zero_stage:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -     2
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -   group_paddings:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -     [0]:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       0
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -   partition_count:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -     [0]:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       2
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -   ds_version:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -     0.16.6+4651ec29
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -   param_slice_mappings:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -     [0]:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.0.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=0)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.0.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=8192)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.0.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=32768)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.0.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=40960)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.0.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=49152)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.0.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=57344)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.0.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=90112)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.0.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=122880)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.1.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=131072)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.1.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=139264)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.1.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=163840)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.1.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=172032)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.1.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=180224)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.1.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=188416)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.1.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=221184)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.1.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=253952)
+2025-11-07 19:21:27,057 - OptimizerStateLoader - INFO -       transformer.h.2.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=262144)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.2.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=270336)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.2.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=294912)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.2.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=303104)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.2.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=311296)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.2.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=319488)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.2.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=352256)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.2.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=385024)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.3.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=393216)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.3.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=401408)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.3.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=425984)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.3.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=434176)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.3.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=442368)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.3.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=450560)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.3.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=483328)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.3.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=516096)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.4.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=524288)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.4.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=532480)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.4.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=557056)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.4.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=565248)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.4.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=573440)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.4.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=581632)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.4.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=614400)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.4.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=647168)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.5.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=655360)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.5.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=663552)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.5.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=688128)
+2025-11-07 19:21:27,058 - OptimizerStateLoader - INFO -       transformer.h.5.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=696320)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.5.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=704512)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.5.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=712704)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.5.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=745472)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.5.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=778240)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.6.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=786432)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.6.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=794624)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.6.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=819200)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.6.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=827392)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.6.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=835584)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.6.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=843776)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.6.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=876544)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.6.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=909312)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.7.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=917504)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.7.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=925696)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.7.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=950272)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.7.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=958464)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.7.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=966656)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.7.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=974848)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.7.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1007616)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.7.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1040384)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.8.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1048576)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.8.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=1056768)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.8.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1081344)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.8.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1089536)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.8.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1097728)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.8.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1105920)
+2025-11-07 19:21:27,059 - OptimizerStateLoader - INFO -       transformer.h.8.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1138688)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.8.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1171456)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.9.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1179648)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.9.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=1187840)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.9.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1212416)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.9.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1220608)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.9.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1228800)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.9.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1236992)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.9.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1269760)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.9.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1302528)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.10.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1310720)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.10.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=1318912)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.10.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1343488)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.10.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1351680)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.10.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1359872)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.10.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1368064)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.10.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1400832)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.10.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1433600)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.11.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1441792)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.11.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=1449984)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.11.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1474560)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.11.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1482752)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.11.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1490944)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.11.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1499136)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.11.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1531904)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -       transformer.h.11.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1564672)
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO - ds_config:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -   train_batch_size:
+2025-11-07 19:21:27,060 - OptimizerStateLoader - INFO -     8
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   train_micro_batch_size_per_gpu:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     4
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   steps_per_print:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     10
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   zero_optimization:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     stage:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       2
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     overlap_comm:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       True
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     offload_param:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       device:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -         none
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     offload_optimizer:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       device:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -         none
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     stage3_param_persistence_threshold:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       10000.0
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     stage3_max_live_parameters:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       30000000.0
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     stage3_prefetch_bucket_size:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       30000000.0
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     memory_efficient_linear:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       False
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   fp16:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     enabled:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       True
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     loss_scale_window:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       100
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   gradient_clipping:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     1.0
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   prescale_gradients:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     False
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   wall_clock_breakdown:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     False
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   hybrid_engine:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     enabled:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       False
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     max_out_tokens:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       512
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     inference_tp_size:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       1
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     release_inference_cache:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       False
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     pin_parameters:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       True
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     tp_gather_partition_size:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       8
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   tensorboard:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     enabled:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       True
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     output_path:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       ./output/bloomz560m//ds_tensorboard_logs/
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     job_name:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -       step1_model_tensorboard
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -   datastates_ckpt:
+2025-11-07 19:21:27,061 - OptimizerStateLoader - INFO -     host_cache_size:
+2025-11-07 19:21:27,062 - OptimizerStateLoader - INFO -       16
+2025-11-07 19:21:27,062 - OptimizerStateLoader - INFO - ds_version:
+2025-11-07 19:21:27,062 - OptimizerStateLoader - INFO -   0.16.6+4651ec29
+2025-11-07 19:21:27,062 - OptimizerStateLoader - INFO - 加载文件: ./checkpoints/bloomz-560m/datastates/bloomz-560m_onlylora_zero2_datastates_step_202/zero_pp_rank_1_mp_rank_00_optim_states.pt
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO - 打印state:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO - optimizer_state_dict:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -   loss_scaler:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -     <deepspeed.runtime.fp16.loss_scaler.DynamicLossScaler object at 0x7a9800426b60>
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -   dynamic_loss_scale:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -     True
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -   overflow:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -     False
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -   clip_grad:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -     1.0
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -   base_optimizer_state:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -     state:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -       0:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -         step:
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -           201
+2025-11-07 19:21:27,072 - OptimizerStateLoader - INFO -         exp_avg:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           tensor([-2.4321e-06,  6.4749e-06,  8.9764e-07,  ..., -1.6430e-05,
+         4.2069e-05,  4.8789e-05])
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -         exp_avg_sq:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           tensor([1.7043e-10, 1.8453e-10, 1.7409e-10,  ..., 1.1800e-08, 1.2663e-07,
+        1.1363e-07])
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -     param_groups:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -       [0]:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -         weight_decay:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           0.0
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -         lr:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           0.0004999752018966244
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -         bias_correction:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           True
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -         betas:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           (0.9, 0.95)
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -         eps:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           1e-08
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -         initial_lr:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           0.0005
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -         step:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           0
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -         params:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -           [0]:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -             0
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -   single_partition_of_fp32_groups:
+2025-11-07 19:21:27,073 - OptimizerStateLoader - INFO -     [0]:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       tensor([ 0.2125, -0.1865,  0.3404,  ...,  0.0088, -0.0015, -0.0054])
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -   zero_stage:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -     2
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -   group_paddings:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -     [0]:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       0
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -   partition_count:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -     [0]:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       2
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -   ds_version:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -     0.16.6+4651ec29
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -   param_slice_mappings:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -     [0]:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.12.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=0)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.12.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=8192)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.12.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=32768)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.12.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=40960)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.12.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=49152)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.12.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=57344)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.12.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=90112)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.12.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=122880)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.13.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=131072)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.13.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=139264)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.13.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=163840)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.13.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=172032)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.13.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=180224)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.13.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=188416)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.13.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=221184)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.13.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=253952)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.14.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=262144)
+2025-11-07 19:21:27,074 - OptimizerStateLoader - INFO -       transformer.h.14.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=270336)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.14.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=294912)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.14.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=303104)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.14.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=311296)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.14.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=319488)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.14.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=352256)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.14.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=385024)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.15.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=393216)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.15.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=401408)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.15.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=425984)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.15.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=434176)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.15.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=442368)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.15.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=450560)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.15.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=483328)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.15.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=516096)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.16.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=524288)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.16.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=532480)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.16.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=557056)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.16.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=565248)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.16.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=573440)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.16.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=581632)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.16.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=614400)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.16.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=647168)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.17.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=655360)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.17.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=663552)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.17.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=688128)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.17.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=696320)
+2025-11-07 19:21:27,075 - OptimizerStateLoader - INFO -       transformer.h.17.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=704512)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.17.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=712704)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.17.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=745472)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.17.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=778240)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.18.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=786432)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.18.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=794624)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.18.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=819200)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.18.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=827392)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.18.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=835584)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.18.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=843776)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.18.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=876544)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.18.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=909312)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.19.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=917504)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.19.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=925696)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.19.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=950272)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.19.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=958464)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.19.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=966656)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.19.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=974848)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.19.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1007616)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.19.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1040384)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.20.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1048576)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.20.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=1056768)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.20.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1081344)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.20.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1089536)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.20.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1097728)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.20.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1105920)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.20.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1138688)
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -       transformer.h.20.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,076 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1171456)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.21.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1179648)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.21.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=1187840)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.21.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1212416)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.21.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1220608)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.21.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1228800)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.21.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1236992)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.21.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1269760)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.21.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1302528)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.22.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1310720)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.22.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=1318912)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.22.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1343488)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.22.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1351680)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.22.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1359872)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.22.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1368064)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.22.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1400832)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.22.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1433600)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.23.self_attention.query_key_value.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1441792)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.23.self_attention.query_key_value.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=24576, start=1449984)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.23.self_attention.dense.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1474560)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.23.self_attention.dense.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1482752)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.23.mlp.dense_h_to_4h.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1490944)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.23.mlp.dense_h_to_4h.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1499136)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.23.mlp.dense_4h_to_h.lora_right_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=32768, start=1531904)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -       transformer.h.23.mlp.dense_4h_to_h.lora_left_weight:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -         fragment_address(numel=8192, start=1564672)
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO - ds_config:
+2025-11-07 19:21:27,077 - OptimizerStateLoader - INFO -   train_batch_size:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     8
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -   train_micro_batch_size_per_gpu:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     4
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -   steps_per_print:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     10
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -   zero_optimization:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     stage:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       2
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     overlap_comm:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       True
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     offload_param:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       device:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -         none
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     offload_optimizer:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       device:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -         none
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     stage3_param_persistence_threshold:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       10000.0
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     stage3_max_live_parameters:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       30000000.0
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     stage3_prefetch_bucket_size:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       30000000.0
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     memory_efficient_linear:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       False
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -   fp16:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     enabled:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       True
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     loss_scale_window:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       100
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -   gradient_clipping:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     1.0
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -   prescale_gradients:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     False
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -   wall_clock_breakdown:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     False
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -   hybrid_engine:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     enabled:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       False
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     max_out_tokens:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       512
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     inference_tp_size:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       1
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     release_inference_cache:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       False
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     pin_parameters:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       True
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     tp_gather_partition_size:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       8
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -   tensorboard:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     enabled:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       True
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -     output_path:
+2025-11-07 19:21:27,078 - OptimizerStateLoader - INFO -       ./output/bloomz560m//ds_tensorboard_logs/
+2025-11-07 19:21:27,079 - OptimizerStateLoader - INFO -     job_name:
+2025-11-07 19:21:27,079 - OptimizerStateLoader - INFO -       step1_model_tensorboard
+2025-11-07 19:21:27,079 - OptimizerStateLoader - INFO -   datastates_ckpt:
+2025-11-07 19:21:27,079 - OptimizerStateLoader - INFO -     host_cache_size:
+2025-11-07 19:21:27,079 - OptimizerStateLoader - INFO -       16
+2025-11-07 19:21:27,079 - OptimizerStateLoader - INFO - ds_version:
+2025-11-07 19:21:27,079 - OptimizerStateLoader - INFO -   0.16.6+4651ec29
+2025-11-07 19:21:27,079 - OptimizerStateLoader - INFO - ==== 全部优化器状态加载完成 ====

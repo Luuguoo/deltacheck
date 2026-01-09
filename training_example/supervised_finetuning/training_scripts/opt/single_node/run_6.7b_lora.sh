@@ -6,7 +6,7 @@
 OUTPUT=$1
 ZERO_STAGE=$2
 if [ "$OUTPUT" == "" ]; then
-    OUTPUT=./output
+    OUTPUT=./outputs/opt6.7b
 fi
 if [ "$ZERO_STAGE" == "" ]; then
     ZERO_STAGE=2
@@ -14,24 +14,25 @@ fi
 mkdir -p $OUTPUT
 
 deepspeed main.py \
-   --data_path Dahoas/rm-static Dahoas/full-hh-rlhf Dahoas/synthetic-instruct-gptj-pairwise yitingxie/rlhf-reward-datasets \
-   --data_split 2,4,4 \
-   --model_name_or_path facebook/opt-6.7b \
-   --per_device_train_batch_size 4 \
-   --per_device_eval_batch_size 4 \
+   --data_path /home/whl/download/huggingface/datasets/Dahoas/full-hh-rlhf/ /home/whl/download/huggingface/datasets/Dahoas/rm-static/ /home/whl/download/huggingface/datasets/Dahoas/synthetic-instruct-gptj-pairwise/ /home/whl/download/huggingface/datasets/yitingxie/rlhf-reward-datasets/ \
+   --data_split 6,2,2 \
+   --model_name_or_path /home/whl/download/huggingface/model/facebook/opt-6.7b/ \
+   --per_device_train_batch_size 24 \
+   --per_device_eval_batch_size 24 \
    --max_seq_len 512 \
    --learning_rate 9.65e-6 \
    --weight_decay 0. \
-   --num_train_epochs 16  \
+   --num_train_epochs 12 \
    --gradient_accumulation_steps 1 \
    --lr_scheduler_type cosine \
    --num_warmup_steps 0 \
    --seed 1234 \
-   --gradient_checkpointing \
    --zero_stage $ZERO_STAGE \
    --deepspeed \
+   --enable_tensorboard \
+   --tensorboard_path $OUTPUT \
    --output_dir $OUTPUT \
    --lora_dim 8 \
-   --lora_module_name decoder.layers. \
+   --lora_module_name layers. \
    --only_optimize_lora \
-   &> $OUTPUT/training6.7b_lora.log
+   &> $OUTPUT/freezer20260109BottomKQ.log
