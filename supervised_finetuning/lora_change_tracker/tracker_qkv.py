@@ -153,7 +153,7 @@ class LoRAChangeTracker:
 
         if global_step % self.measure_interval != 0: return
         
-        # [新增] 开始计时
+        # 开始计时
         start_time = time.time()
         
         acc_vals = {
@@ -171,7 +171,8 @@ class LoRAChangeTracker:
         processed_count = 0
         with torch.no_grad():
             for name, param in model.named_parameters():
-                if 'lora' not in name: continue 
+                #
+                if 'lora' not in name: continue  #lora微调时请开启
                 if not param.requires_grad: continue
                 
                 cat = self._get_category(name)
@@ -231,7 +232,7 @@ class LoRAChangeTracker:
                     self._plot_changes()
                     self._save_csv()
 
-        # [新增] 结束计时并打印阻塞时间
+        # 结束计时并打印阻塞时间
         overhead = time.time() - start_time
         if dist.is_initialized() and dist.get_rank() == 0:
             status = "Analyzed" if has_data else "Skipped (No Grad)"

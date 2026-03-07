@@ -7,11 +7,12 @@ import argparse
 import math
 
 import torch
-from torch.utils.data import DataLoader, RandomSampler, SequentialSampler
+from torch.utils.data import DataLoader, RandomSampler, SequentialSampler, Subset 
 from torch.utils.data.distributed import DistributedSampler
 
 from transformers import (
     AutoModelForCausalLM,
+    AutoConfig,
     SchedulerType,
     default_data_collator,
     get_scheduler,
@@ -296,12 +297,28 @@ def main():
                                   fast_tokenizer=True,
                                   add_special_tokens=additional_special_tokens)
 
-
     model = create_hf_model(AutoModelForCausalLM,
                             args.model_name_or_path,
                             tokenizer,
                             ds_config,
                             dropout=args.dropout)
+    # pre-training：
+    #print_rank_0(f"Loading config from {args.model_name_or_path} and initializing from scratch...", args.global_rank)
+    
+    # 1. 加载配置（只读 config.json）
+    #model_config = AutoConfig.from_pretrained(args.model_name_or_path)
+    
+    # 2. 应用 Dropout 参数 (如果 args 中指定了)
+    #if args.dropout is not None:
+    #    model_config.dropout = args.dropout
+        
+    # 3. 从配置初始化模型（权重是随机的）
+    #model = AutoModelForCausalLM.from_config(model_config)
+    
+    # 4. 如果 tokenizer 添加了新 token（如 eot_token），需要调整 embedding 大小
+    #model.resize_token_embeddings(len(tokenizer))
+    #pre-training 修改结束
+
     # 打印模块
 #    for name, module in model.named_modules():
 #        print(f"model name:{name}")
@@ -328,21 +345,6 @@ def main():
             print(f"只训练LoRA参数{args.only_optimize_lora}")
             model = only_optimize_lora_parameters(model)
             model = make_model_gradient_checkpointing_compatible(model)
-        # 方式2：调用PEFT API
-        #target_modules = ["q_proj", "k_proj", "v_proj", "out_proj", "fc1", "fc2"]
-        #lora_config = LoraConfig(
-        #    r=args.lora_dim,
-        #    target_modules=target_modules,
-        #)
-        #model = get_peft_model(model, lora_config)
-        #total_params = model.num_parameters()
-        #lora_params = model.get_nb_trainable_parameters()
-        #print_rank_0(f"[PEFT]Total parameters: {total_params}", args.global_rank)
-        #print_rank_0(f"[PEFT]LoRA parameters: {lora_params}", args.global_rank)
-
-    # 打印模型参数名
-    #for name, param in model.named_parameters():
-    #    print(name, param.requires_grad)
 
     # 方式1
     total_params = count_parameters(model)
@@ -368,6 +370,27 @@ def main():
         sft_only_data_path=args.sft_only_data_path,
         chat_path=args.chat_path  # 新增chat_path参数
     )
+
+    # 按百分比对数据集进行切片
+    keep_ratio = 1.0
+    if keep_ratio < 1.0:
+        total_len = len(train_dataset)
+        subset_len = int(total_len * keep_ratio)
+        
+        # 生成随机索引以随机采样 (建议)
+        # 设置seed保证多卡训练时各卡切分一致 (非常重要)
+        np.random.seed(args.seed) 
+        indices = np.random.choice(total_len, subset_len, replace=False)
+        
+        # 或者仅仅取前 N 个 (简单粗暴)
+        # indices = range(subset_len)
+
+        print_rank_0(f"Reducing dataset size from {total_len} to {subset_len} (Ratio: {keep_ratio})", args.global_rank)
+        train_dataset = Subset(train_dataset, indices)
+    # 对验证集切片
+    eval_subset_len = int(len(eval_dataset) * 0.2)
+    eval_dataset = Subset(eval_dataset, range(eval_subset_len))
+
     # DataLoaders creation:
     if args.local_rank == -1:
         train_sampler = RandomSampler(train_dataset)
@@ -457,7 +480,7 @@ def main():
         
     tracker = LoRAChangeTracker(
         output_dir='./lora_analysis_logs',
-        model_name="opt6.7B",   # 传入模型名
+        model_name="opt-1.3B_newdataset_2S",   # 传入模型名
         enabled=True,             # 开启选项 
         monitor_mode=mode,
         abs_threshold=1e-5,
@@ -470,16 +493,21 @@ def main():
     # 所有 Rank 都需要初始化 freezer 对象，以便调用 execute_freeze
 
     freeze_config = {
-        'Bottom': ['Q', 'K']  # 自动映射到 q_proj, k_proj
+        'Bottom': ['K'],   # 自动映射到 q_proj, k_proj
+        #'Top': ['Q', 'O', 'FC2'],
+        #'Mid': ['Q','K']
     }
+
+    total_training_steps = len(train_dataloader) * args.num_train_epochs
 
     freezer = LoRAFreezeController(
         output_dir='./lora_analysis_logs', 
         freeze_config=freeze_config,
         enable_freeze=True,                # 设置为 True 开启测试
-        freeze_step=4124,                  # 在 Step xxxx 触发
-        model_type='opt6.7B',
-        total_layers=32                    # OPT-1.3B
+        freeze_step=int(total_training_steps * 0.266),  # 小数 0-1
+        #freeze_step=int(80),
+        model_type='opt-1.3B_newdataset_2S',
+        total_layers=24                    #
     )
     # 增加一个标记，防止重复冻结
     model.has_frozen_kq = False
@@ -499,6 +527,8 @@ def main():
                 print_rank_0(f"Resuming training from step {model.global_steps}", args.global_rank)
     else:
         print_rank_0(f"No checkpoint found in {checkpoint_dir}, starting training from scratch", args.global_rank)
+
+    eval_interval = 1500
 
     for epoch in range(args.num_train_epochs):
         print_rank_0(
@@ -561,11 +591,25 @@ def main():
             if torch.distributed.get_rank() == 0:
                 print_throughput(model.module, args, end - start,
                                  args.global_rank)
+            
+            # 每隔 eval_interval 步进行一次评估
+            if model.global_steps > 0 and model.global_steps % eval_interval == 0:
+                print_rank_0(
+                    f"***** Evaluating perplexity, Step {model.global_steps} *****",
+                    args.global_rank)
+                # 执行评估
+                perplexity, eval_loss = evaluation(model, eval_dataloader)
+                print_rank_0(f"Step: {model.global_steps}, ppl: {perplexity}, loss: {eval_loss}", args.global_rank)
+                # 更新 freezer 
+                if args.global_rank == 0 and freezer is not None:
+                    freezer.update_and_monitor(model, model.global_steps, perplexity, eval_loss)
+                model.train()       
+            
             #if model.global_steps == 20 or model.global_steps == 60:
-            if model.global_steps % 100 == 2000:
+            if model.global_steps % 50 == 2000:
                 start_checkpoint = time.time()
                 #model.save_checkpoint('./checkpoints/llama3/deltacheck/',tag=f'llama3_1B_onlylora_zero2_deltacheck_step_{model.global_steps}')
-                model.save_checkpoint('./checkpoint2/opt13B/datastates/',tag=f'opt13B_zero2_datastates_step_{model.global_steps}')
+                model.save_checkpoint('./checkpoint2/opt13B/deltacheck_new/',tag=f'opt13B_zero2_step_{model.global_steps}')
                 #model.save_checkpoint('./checkpoints/bloomz-560m/datastates_lorachange/',tag=f'bloomz-560m_onlylora_zero2_datastates_step_{model.global_steps}')
                 #model.save_checkpoint('./checkpoints/opt6.3b/datastates/',tag=f'opt6.7b_onlylora_zero2_datastates_step_{model.global_steps}')
                 

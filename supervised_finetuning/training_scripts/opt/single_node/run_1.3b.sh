@@ -6,7 +6,7 @@
 OUTPUT=$1
 ZERO_STAGE=$2
 if [ "$OUTPUT" == "" ]; then
-    OUTPUT=./outputs/opt1.3b/full/
+    OUTPUT=./outputs/opt1.3b/pre-training/
 fi
 if [ "$ZERO_STAGE" == "" ]; then
     ZERO_STAGE=2
@@ -14,15 +14,15 @@ fi
 mkdir -p $OUTPUT
 
 deepspeed main.py \
-   --data_path /home/whl/download/huggingface/datasets/Dahoas/full-hh-rlhf/ \
-   --data_split 2,4,4 \
+   --data_path /home/whl/download/huggingface/datasets/iohadrubin/wikitext-103-raw-v1/ \
+   --data_split 6,2,2 \
    --model_name_or_path /home/whl/download/huggingface/model/facebook/opt-1.3b/ \
-   --per_device_train_batch_size 8 \
-   --per_device_eval_batch_size 8 \
-   --max_seq_len 512 \
-   --learning_rate 9.65e-6 \
+   --per_device_train_batch_size 16 \
+   --per_device_eval_batch_size 16 \
+   --max_seq_len 1024 \
+   --learning_rate 3e-4 \
    --weight_decay 0. \
-   --num_train_epochs 16 \
+   --num_train_epochs 12 \
    --gradient_accumulation_steps 1 \
    --lr_scheduler_type cosine \
    --num_warmup_steps 0 \
@@ -32,4 +32,4 @@ deepspeed main.py \
    --enable_tensorboard \
    --tensorboard_path $OUTPUT \
    --output_dir $OUTPUT \
-   &> $OUTPUT/opt1.3b_full_zero2_test1125.log
+   &> $OUTPUT/opt1.3b_pre-training_zero2_test20260208.log

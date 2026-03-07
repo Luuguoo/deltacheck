@@ -14,15 +14,15 @@ fi
 mkdir -p $OUTPUT
 
 deepspeed main.py \
-   --data_path /home/whl/download/huggingface/datasets/Dahoas/full-hh-rlhf/ /home/whl/download/huggingface/datasets/Dahoas/rm-static/ /home/whl/download/huggingface/datasets/Dahoas/synthetic-instruct-gptj-pairwise/ /home/whl/download/huggingface/datasets/yitingxie/rlhf-reward-datasets/ \
-   --data_split 6,2,2 \
+   --data_path /home/whl/download/huggingface/datasets/RyokoAI/ShareGPT52K/ /home/whl/download/huggingface/datasets/vicgalle/alpaca-gpt4/ /home/whl/download/huggingface/datasets/garage-bAInd/Open-Platypus/ /home/whl/download/huggingface/datasets/WizardLMTeam/WizardLM_evol_instruct_70k/ \
+   --data_split 8,1,1 \
    --model_name_or_path /home/whl/download/huggingface/model/facebook/opt-13b/ \
-   --per_device_train_batch_size 12 \
-   --per_device_eval_batch_size 12 \
-   --max_seq_len 512 \
-   --learning_rate 9.65e-6 \
+   --per_device_train_batch_size 4 \
+   --per_device_eval_batch_size 4 \
+   --max_seq_len 1024 \
+   --learning_rate 2e-4 \
    --weight_decay 0. \
-   --num_train_epochs 12 \
+   --num_train_epochs 4 \
    --gradient_accumulation_steps 1 \
    --lr_scheduler_type cosine \
    --num_warmup_steps 0 \
@@ -35,4 +35,4 @@ deepspeed main.py \
    --lora_dim 8 \
    --lora_module_name layers. \
    --only_optimize_lora \
-   &> $OUTPUT/opt13B20260109datastatesckpt.log
+   &> $OUTPUT/opt13B_newdataset_20260209.log

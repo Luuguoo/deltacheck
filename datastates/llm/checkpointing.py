@@ -47,6 +47,10 @@ class Checkpointing:
             from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             
+            # 初始化 frozen_lora_base_path 
+            if not hasattr(self, 'frozen_lora_base_path'):
+                self.frozen_lora_base_path = None
+
             header = {}  # 保存元数据
             async_copies = {}  # 用于异步保存的张量信息
             _start_tensor_offset = 0
@@ -65,16 +69,54 @@ class Checkpointing:
                 state_dict['first_ckpt_path'] = self.first_ckpt_path
                 print(f"++++++++++++++++++++++++后续检查点++++++++++++++")
 
+                # 提取从 _save_checkpoint 传来的真实冻结状态表
+                freeze_status_map = state_dict.get('freeze_status_map', {})
+                # 用完后从 state_dict 中移除，避免写入磁盘浪费空间
+                if 'freeze_status_map' in state_dict:
+                    del state_dict['freeze_status_map']
+
+                # 确定当前的 frozen_lora_base_path
+                # 如果当前没有基准路径，扫描一遍看看是否有被冻结的 LoRA
+                if self.frozen_lora_base_path is None and 'module' in state_dict:
+                    current_has_frozen_lora = False
+                    for key in state_dict['module'].keys():
+                        # 判断逻辑：名字含 lora 且 在 map 中状态为 False
+                        if 'lora' in key:
+                            # 默认为 True (未冻结)，防止 map 缺失导致误判
+                            is_frozen = not freeze_status_map.get(key, True)
+                            if is_frozen:
+                                current_has_frozen_lora = True
+                                break
+                    
+                    if current_has_frozen_lora:
+                        self.frozen_lora_base_path = path
+                        print(f"[DeltaCheck] Detected frozen LoRA for the first time. Base Path set to: {path}")
+
+                # 将基准路径写入当前状态字典，供 Load 使用
+                if self.frozen_lora_base_path is not None:
+                    state_dict['frozen_lora_base_path'] = self.frozen_lora_base_path
+
+
                 # 标记module中的非lora参数
                 i = 0
                 if 'module' in state_dict:
                     for key in list(state_dict['module'].keys()):
-                        # 如果参数名不包含"lora"，则标记为从frozen_param_fragments恢复
+                        # 获取冻结状态
+                        is_requires_grad = freeze_status_map.get(key, True)
+
+                        # 1. 非 LoRA 参数 -> 依旧指向 First Checkpoint
                         if 'lora' not in key:
-                            # 用特殊标记替换非 lora 参数，避免重复保存
                             state_dict['module'][key] = f"RESTORE_FROM_FIRST_CKPT{KEY_SEPARATOR}{key}"
                             i += 1
-                            #print(f"已过滤参数{i}：{key}")
+                        
+                        # 2. LoRA 参数 且 被冻结 -> 尝试指向 Frozen Base Checkpoint
+                        elif ('lora' in key and 
+                            is_requires_grad is False and  # 必须是被冻结的
+                            self.frozen_lora_base_path is not None and 
+                            self.frozen_lora_base_path != path): # 当前路径不是基准路径本身
+                            
+                            # 使用新标记替换真实数据
+                            state_dict['module'][key] = f"RESTORE_FROM_FROZEN_LORA_BASE{KEY_SEPARATOR}{key}"
 
             # 解析状态字典
             def _parse_state(key, data):
@@ -216,11 +258,33 @@ class Checkpointing:
                 # 加载所有张量
                 self._rehydrate_tensors(data, header, metadata_size, f)
 
+            # 恢复 frozen_lora_base_path 状态到内存中
+            if 'frozen_lora_base_path' in data:
+                self.frozen_lora_base_path = data['frozen_lora_base_path']
+            else:
+                self.frozen_lora_base_path = None
+
+            # 加载 Frozen LoRA 基准数据 (如果存在且不是当前文件)
+            frozen_lora_data = {}
+            if self.frozen_lora_base_path and self.frozen_lora_base_path != path:
+                # print(f"[DataStates] Loading frozen LoRA base from: {self.frozen_lora_base_path}")
+                try:
+                    base_data_raw = self._load_raw_checkpoint(self.frozen_lora_base_path)
+                    if 'module' in base_data_raw:
+                        frozen_lora_data = base_data_raw['module']
+                    
+                    # 立即释放 raw 数据，只保留 module (LoRA 参数在这里)
+                    del base_data_raw 
+                    
+                except Exception as e:
+                    self.logger.warning(f"[DataStates] Failed to load frozen LoRA base: {e}. "
+                                        f"Parameters referencing it will fail to load.")
+            
             # 检查是否是后续检查点并恢复frozen_param_fragments
             if 'first_ckpt_path' in data:
                 first_ckpt_path = data['first_ckpt_path']
                 print(f"first_ckpt_path:{first_ckpt_path}")
-                first_data = self._load_first_ckpt(first_ckpt_path)
+                first_data = self._load_raw_checkpoint(first_ckpt_path)
                 #从首次检查点中提取module
                 first_module = first_data.get('module', {})
                 
@@ -234,9 +298,23 @@ class Checkpointing:
                     for key in list(data['module'].keys()):
                         #if key == 'lm_head.weight':
                         #    data
+                        # 1.恢复Base Model参数
                         if 'lora' not in key:
                             if key in first_module:
                                 data['module'][key] = first_module[key]
+                        # 2. 恢复 Frozen LoRA 参数
+                        # 检查 value 是否是 Frozen LoRA 的引用字符串
+                        elif (isinstance(val, str) and 
+                              val.startswith(f"RESTORE_FROM_FROZEN_LORA_BASE{KEY_SEPARATOR}")):
+                            # 提取原始 key (ref_key)
+                            ref_key = val.split(KEY_SEPARATOR, 1)[1]
+                            
+                            # 从预加载的基准数据中恢复
+                            if ref_key in frozen_lora_data:
+                                data['module'][key] = frozen_lora_data[ref_key]
+                            else:
+                                self.logger.warning(f"[DaltaCheck] Missing key {ref_key} in frozen LoRA base path.")
+                        
             else: # 首次检查点
                 first_module = data.get('module', {})
 
@@ -251,21 +329,30 @@ class Checkpointing:
             self.logger.error(f"[DataStates.llm][ERROR] Could not load {path}, exception: {exc}")
             sys.exit(-1)
 
-    # 加载首次检查点的状态字典
-    def _load_first_ckpt(self, path):
-        with open(path, 'rb') as f:  #使用 with 确保关闭
+    # 只加载当前文件，不递归解析依赖
+    def _load_raw_checkpoint(self, path):
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"[DataStates] Checkpoint not found at: {path}")
+
+        with open(path, 'rb') as f:
             f.seek(0)
             header_size_bytes = f.read(SIZE_UINT64)
             header_size = int.from_bytes(header_size_bytes, 'little')
             metadata_size = header_size + SIZE_UINT64
             header = json.loads(f.read(header_size))
+            
+            # 计算数据偏移量
             [start_offset, end_offset] = np.add(header["datastates_metadata"]["data_offsets"], metadata_size)
+            
+            # 清理 metadata 以便传递给 rehydrate
             del(header["datastates_metadata"])
+            
             f.seek(start_offset)
             data = pickle.loads(f.read(end_offset-start_offset))
 
-            # 对首次checkpoint也进行张量重建，防止只得到 TENSOR 字符串
+            # 进行张量重建 (将 TENSOR 占位符替换为真实数据)
             self._rehydrate_tensors(data, header, metadata_size, f)
+            
         return data
     
     # 提取 frozen_param_fragments 的函数

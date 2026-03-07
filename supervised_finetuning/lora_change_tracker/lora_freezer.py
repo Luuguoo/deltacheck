@@ -1,3 +1,5 @@
+# lora_change_tracker/lora_freezer.py
+
 import torch
 import matplotlib.pyplot as plt
 import os
@@ -12,28 +14,26 @@ class LoRAFreezeController:
                  enable_freeze=True, 
                  freeze_step=4000, 
                  model_type='opt', 
-                 total_layers=24):
+                 total_layers=None): # 修改：默认 total_layers 为 None 以启用自动检测
         """
         :param output_dir: 根输出目录
         :param freeze_config: 冻结配置字典，例如 {'Bottom': ['Q', 'K'], 'Mid': 'V'}
-        :param enable_freeze: 是否开启
-        :param freeze_step: 触发步数
-        :param model_type: 模型类型
-        :param total_layers: 总层数
+        :param enable_freeze: 是否开启冻结功能
+        :param freeze_step: 触发冻结的步数
+        :param model_type: 模型类型 (字符串标识符)
+        :param total_layers: 总层数 (可选，如果为 None 将自动检测)
         """
         # 1. 生成带时间戳的保存目录
         self.timestamp = time.strftime("%Y%m%d_%H%M%S")
-        self.save_dir = os.path.join(output_dir, 'freeze_eval', f"{model_type}_{self.timestamp}")
+        self.save_dir = os.path.join(output_dir, 'freeze_eval', f"{model_type}_{self.timestamp}_step{freeze_step}")
         os.makedirs(self.save_dir, exist_ok=True)
         
         self.enable_freeze = enable_freeze
         self.freeze_step = freeze_step
         self.model_type = model_type
-        self.total_layers = total_layers
         self.is_frozen = False
         
-        # 2. 处理冻结配置 (标准化为字典: Group -> Set of Components)
-        # 默认配置：冻结 Bottom 层的 Q 和 K
+        # 2. 处理冻结配置 (标准化为字典: 组 -> 组件集合)
         if freeze_config is None:
             freeze_config = {'Bottom': ['Q', 'K']}
             
@@ -41,47 +41,83 @@ class LoRAFreezeController:
         for group, components in freeze_config.items():
             if isinstance(components, str):
                 components = [components]
-            # 统一转大写存储，方便匹配
             self.freeze_targets[group] = set(c.upper() for c in components)
 
-        # 3. 预计算层级分割点
-        self.split_size = total_layers // 3
+        # 3. 模型结构检查 (延迟初始化)
+        self.total_layers = total_layers
+        # 如果提供了层数直接计算，否则设为0等待自动检测
+        self.split_size = 0 if total_layers is None else total_layers // 3 + 1
+        self.initialized = False
         
-        # 4. 性能优化：预编译正则
-        # 匹配 .layers.12. 或 .blocks.12. 等常见层结构
-        self.layer_pattern = re.compile(r'\.(?:layers|h|blocks|decoder\.layers)\.(\d+)\.')
+        # 4. 通用层级正则 (同时匹配 .layers.X. 和 .decoder.layers.X.)
+        # 覆盖范围:
+        # OPT: model.decoder.layers.10.self_attn...
+        # Llama/Qwen: model.layers.2.self_attn...
+        # (?:\.|^) 允许以点开头或直接以字符串开头
+        self.layer_pattern = re.compile(r'(?:\.|^)(?:layers|h|blocks|decoder\.layers)\.(\d+)\.')
 
         # 数据记录
         self.history = {'step': [], 'ppl': [], 'loss': []}
         
-        # 打印初始化信息
         if self.enable_freeze:
             print(f"[LoRAFreezeController] Initialized. Target Step: {self.freeze_step}")
             print(f"  - Output Dir: {self.save_dir}")
             print(f"  - Targets: {dict(self.freeze_targets)}")
 
+    def _inspect_model_structure(self, model):
+        """如果未提供 total_layers，则自动检测"""
+        if self.total_layers is not None:
+            self.split_size = self.total_layers // 3 + 1
+            self.initialized = True
+            return
+
+        max_layer_idx = -1
+        
+        # 扫描所有参数名以找到最大层号
+        for name, _ in model.named_parameters():
+            match = self.layer_pattern.search(name)
+            if match:
+                max_layer_idx = max(max_layer_idx, int(match.group(1)))
+        
+        if max_layer_idx == -1:
+            print("[LoRAFreezeController] Warning: Could not detect layers. Defaulting to 1 layer.")
+            self.total_layers = 1
+        else:
+            self.total_layers = max_layer_idx + 1
+            
+        self.split_size = self.total_layers // 3 + 1
+        print(f"[LoRAFreezeController] Auto-detected Total Layers: {self.total_layers} | Split Size: {self.split_size}")
+        self.initialized = True
+
     def _map_component_name(self, param_name):
-        """根据参数名映射到标准组件名 (Q, K, V, Gate, Up, Down, FC1...)"""
+        """将参数名映射到标准组件 ID"""
         name = param_name.lower()
+        
+        # MLP (OPT 风格)
         if 'fc1' in name: return "FC1"
         if 'fc2' in name: return "FC2"
+        
+        # Attention (通用)
         if 'q_proj' in name: return "Q"
         if 'k_proj' in name: return "K"
         if 'v_proj' in name: return "V"
         if 'o_proj' in name or 'out_proj' in name: return "O"
+        
+        # MLP (Llama/Qwen/Mistral 风格)
         if 'gate_proj' in name or 'w1' in name: return "GATE"
         if 'up_proj' in name or 'w3' in name: return "UP"
         if 'down_proj' in name or 'w2' in name: return "DOWN"
+        
         return "OTHER"
 
     def _get_layer_group(self, layer_idx):
-        """根据层索引判断 Bottom/Mid/Top"""
+        """根据层索引确定 Bottom/Mid/Top"""
         if layer_idx < self.split_size: return "Bottom"
         elif layer_idx < 2 * self.split_size: return "Mid"
         else: return "Top"
 
     def update_and_monitor(self, model, current_step, ppl, loss):
-        """在 Rank 0 调用：记录数据、绘图"""
+        """由 Rank 0 调用: 记录数据并绘图"""
         self.history['step'].append(current_step)
         self.history['ppl'].append(ppl)
         self.history['loss'].append(loss)
@@ -89,64 +125,64 @@ class LoRAFreezeController:
         self._save_csv()
         self._plot_performance(current_step)
         
-        # 更新显示状态
         if self.enable_freeze and not self.is_frozen and current_step >= self.freeze_step:
             self.is_frozen = True
 
     def execute_freeze(self, model):
-        """执行冻结操作（需在所有 Rank 上调用）"""
+        """执行冻结操作 (必须在所有 Rank 上调用)"""
+        # 确保已初始化（自动检测层数）
+        if not self.initialized:
+            self._inspect_model_structure(model)
+
         print(f"\n[LoRAFreezeController] Triggered at Step {self.freeze_step}!")
         print(f"[LoRAFreezeController] Executing freeze based on config: {dict(self.freeze_targets)}...")
         
-        # === [耗时计时开始] ===
         start_time = time.time()
         
         count = 0
         frozen_names = [] 
 
-        # 遍历所有参数
         for name, param in model.named_parameters():
-            # 只处理 LoRA 参数且当前是活跃的参数
-            if not param.requires_grad or 'lora' not in name:
+            # 只处理当前处于活跃状态的梯度 (requires_grad=True)
+            # 并且通常我们只想冻结 LoRA 参数，虽然这个逻辑是通用的
+            if not param.requires_grad:
                 continue
             
-            # 1. 提取层号
+            # 1. 提取层索引
             match = self.layer_pattern.search(name)
             if not match:
                 continue
             layer_idx = int(match.group(1))
             
-            # 2. 判断层级组 (Bottom/Mid/Top)
+            # 2. 确定分组 (Bottom/Mid/Top)
             group = self._get_layer_group(layer_idx)
             
-            # 3. 快速过滤：如果该组不在配置中，直接跳过
+            # 3. 快速过滤: 如果该组不在目标中则跳过
             if group not in self.freeze_targets:
                 continue
                 
-            # 4. 映射组件名 (Q, K, V...)
+            # 4. 映射组件名称
             comp = self._map_component_name(name)
             
-            # 5. 精确匹配：判断组件是否在该组的冻结列表中
-            # self.freeze_targets[group] 是一个 Set，查找速度 O(1)
+            # 5. 精确匹配检查
             if comp in self.freeze_targets[group]:
                 param.requires_grad = False
-                param.grad = None # 清空梯度，节省显存
+                param.grad = None # 清空梯度以节省显存
                 count += 1
                 frozen_names.append(name)
         
-        # === [耗时计时结束] ===
         end_time = time.time()
         elapsed = end_time - start_time
         
-        # 打印被冻结的参数名 (简略打印)
         if len(frozen_names) > 0:
             print(f"[LoRAFreezeController] Frozen Parameters Sample (Total {len(frozen_names)}):")
-            for i, n in enumerate(frozen_names[:5]): # 只打前5个防止刷屏
+            for i, n in enumerate(frozen_names[:5]):
                 print(f"  - {n}")
             if len(frozen_names) > 5:
                 print(f"  - ... and {len(frozen_names)-5} more.")
         else:
-            print("[LoRAFreezeController] Warning: No parameters matched the freeze criteria!")
+            print("[LoRAFreezeController] ⚠️ WARNING: 0 parameters were frozen!")
+            print("Possible reasons: 1. Regex mismatch. 2. Config mismatch. 3. Already frozen.")
 
         print(f"[LoRAFreezeController] Successfully froze {count} parameters.")
         print(f"[LoRAFreezeController] Freeze operation overhead: {elapsed:.6f} seconds\n")
