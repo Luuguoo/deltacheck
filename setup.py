@@ -26,14 +26,14 @@ extensions = [
 
 # ---- Install CPP/CUDA checkpointing engine and expose Python bindings
 setup(
-    name="datastates",
+    name="deltacheck",
     version="0.0.1",
     author="ANL",
     packages=find_packages(include=['datastates', 'datastates.*']),
     include_package_data=True,
     ext_modules=extensions,
     verbose=True,
-    description="Datastates-LLM checkpointing engine",
+    description="DeltaCheck checkpointing engine",
     long_description=open("README.md").read() if pathlib.Path("README.md").exists() else "",
     install_requires=["pybind11", "torch"],
     cmdclass={

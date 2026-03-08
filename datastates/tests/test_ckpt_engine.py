@@ -1,11 +1,9 @@
 import torch
-import sys
-sys.path.append('/home/whl/project/datastates/datastates/ckpt')
-from ckpt_engine import CkptEngine
 import time
+from datastates.ckpt.ckpt_engine import CkptEngine
 
 def test_ckpt_engine():
-    print(f"Going to initalize datastates engine...")
+    print(f"Going to initalize deltacheck engine...")
     # 初始化检查点引擎，设置主机缓存大小、GPU设备ID和rank
     ckpt_engine = CkptEngine(host_cache_size=(2 << 30), gpu_device_id=0, rank=0)
     device = torch.device("cpu")    
@@ -19,7 +17,7 @@ def test_ckpt_engine():
     tensor2 = torch.randn(tensor_shape, dtype=tensor_dtype).to(device)
     tensor_bytes = tensor1.numel()*tensor1.element_size()
 
-    ckpt_path = "/dev/shm/datastates-ckpt.pt"
+    ckpt_path = "/dev/shm/deltacheck-ckpt.pt"
 
     file_offset = 0
     version = 1

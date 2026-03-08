@@ -14,7 +14,7 @@ class CkptEngine:
             self.logger = get_logger(__name__)
             self.last_ckpt_version = -1
         except Exception as exc:
-            print(f"[DataStates.ckpt][ERROR] Got exception during DataStates init {exc}")
+            print(f"[DeltaCheck.ckpt][ERROR] Got exception during DataStates init {exc}")
             sys.exit(-1)
 
     # 该函数接收一个包含待检查点张量的元组列表。
@@ -27,7 +27,7 @@ class CkptEngine:
                 assert tensor_bytes > 0, "Tensor size should be > 0"
                 self.ckpt_engine.ckpt_tensor(version, tensor, tensor_bytes, file_offset, path)
         except Exception as exc:
-            self.logger.error(f"[DataStates.ckpt][ERROR][async_save] {exc}")
+            self.logger.error(f"[DeltaCheck.ckpt][ERROR][async_save] {exc}")
             sys.exit(-1)
     # 从文件系统加载张量列表
     def load(self, tensors: list[tuple[int, torch.Tensor, int, str]]):
@@ -39,14 +39,14 @@ class CkptEngine:
                 assert tensor_bytes > 0, "Tensor size should be > 0"
                 assert file_offset + tensor_bytes <= file_size, f"Tensor at offset {file_offset} overflows file size {file_size}"
                 self.ckpt_engine.restore_tensor(version, tensor, tensor_bytes, file_offset, path)
-                self.logger.info(f"[Datastates.ckpt] Restored tensor {tensor_bytes} from {file_offset}")
+                self.logger.info(f"[DeltaCheck.ckpt] Restored tensor {tensor_bytes} from {file_offset}")
         except Exception as exc:
-            self.logger.error(f"[DataStates.ckpt][ERROR][load] {exc}")
+            self.logger.error(f"[DeltaCheck.ckpt][ERROR][load] {exc}")
             sys.exit(-1)
     
     def commit(self, tag):
         self.wait()
-        self.logger.info(f"[DataStates.ckpt] Checkpoint {tag} is ready now!")
+        self.logger.info(f"[DeltaCheck.ckpt] Checkpoint {tag} is ready now!")
         self.last_ckpt_version += 1
         return True
 
@@ -54,7 +54,7 @@ class CkptEngine:
         try:
             self.ckpt_engine.wait()
         except Exception as exc:
-            self.logger.error(f"[DataStates.ckpt][ERROR] From wait, generated exception: {exc}")
+            self.logger.error(f"[DeltaCheck.ckpt][ERROR] From wait, generated exception: {exc}")
             sys.exit(-1)
     
     def __del__(self):

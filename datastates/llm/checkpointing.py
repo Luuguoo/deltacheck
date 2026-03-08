@@ -24,7 +24,7 @@ class Checkpointing:
         self.executor = None  # 初始化线程池执行器
         try:
             if not torch.cuda.is_available():
-                raise RuntimeError("[DataStates.llm] CUDA is not available. Make sure CUDA drivers are installed and GPU is accessible.")
+                raise RuntimeError("[DeltaCheck] CUDA is not available. Make sure CUDA drivers are installed and GPU is accessible.")
             # 初始化配置和检查点引擎
             self.rank = int(rank)
             datastates_config = parse_config(runtime_config)
@@ -38,7 +38,7 @@ class Checkpointing:
             self.first_ckpt_path = None  #添加记录首次检查点的路径
 
         except Exception as exc:
-            print(f"[DataStates.llm][ERROR] Got exception during DataStates init {exc}")
+            print(f"[DeltaCheck][ERROR] Got exception during DeltaCheck init {exc}")
             sys.exit(-1)
 
     # 后台保存检查点
@@ -154,7 +154,7 @@ class Checkpointing:
                         snapshot = data
                     return snapshot
                 except Exception as exc:
-                    raise Exception(f"[DataStates.llm][ERROR] Cannot parse {key}, exception: {exc}, data is {data}")
+                    raise Exception(f"[DeltaCheck][ERROR] Cannot parse {key}, exception: {exc}, data is {data}")
 
             lean_state_dict = _parse_state("", state_dict)
             lean_state_dict = pickle.dumps(lean_state_dict, protocol=pickle.HIGHEST_PROTOCOL)
@@ -181,18 +181,18 @@ class Checkpointing:
 
             return None
         except Exception as exc:
-            self.logger.error(f"[DataStates.llm][ERROR] From DataStates save_background, generated exception: {exc}")
+            self.logger.error(f"[DeltaCheck][ERROR] From Deltacheck save_background, generated exception: {exc}")
             sys.exit(-1)
 
     # 保存检查点
     def save(self, state_dict, path: str):
         try:
             if not isinstance(state_dict, (dict, OrderedDict)):
-                raise Exception(f"[DataStates.llm] state_dict given to checkpoint must be dictionary. Passed {type(state_dict)} instead for {path}.")
+                raise Exception(f"[DeltaCheck] state_dict given to checkpoint must be dictionary. Passed {type(state_dict)} instead for {path}.")
             self.executor.submit(self.save_background, state_dict, path)
             return True
         except Exception as exc:
-            self.logger.error(f"[DataStates.llm][ERROR] Could not save {path}, exception: {exc}, data: {state_dict}")
+            self.logger.error(f"[DeltaCheck][ERROR] Could not save {path}, exception: {exc}, data: {state_dict}")
             sys.exit(-1)
 
     # 通用 dtype 解析工具，保存/加载统一使用 ---------------------------------
@@ -205,7 +205,7 @@ class Checkpointing:
         try:
             return getattr(torch, dtype_str)
         except AttributeError as exc:
-            raise RuntimeError(f"[DataStates.llm] Unsupported dtype in checkpoint: {dtype_str}") from exc
+            raise RuntimeError(f"[DeltaCheck] Unsupported dtype in checkpoint: {dtype_str}") from exc
 
     # 通用张量重建函数
     def _rehydrate_tensors(self, data, header, metadata_size, fh):
@@ -230,7 +230,7 @@ class Checkpointing:
                 dest = dest[sub_k]
 
             if dest != f"TENSOR{KEY_SEPARATOR}{k}":
-                raise Exception(f"[DataStates.llm] The key in header {k} does not match key at location {dest}")
+                raise Exception(f"[DeltaCheck] The key in header {k} does not match key at location {dest}")
 
             fh.seek(start_offset)
             buffer = fh.read(end_offset-start_offset)
@@ -267,7 +267,7 @@ class Checkpointing:
             # 加载 Frozen LoRA 基准数据 (如果存在且不是当前文件)
             frozen_lora_data = {}
             if self.frozen_lora_base_path and self.frozen_lora_base_path != path:
-                # print(f"[DataStates] Loading frozen LoRA base from: {self.frozen_lora_base_path}")
+                # print(f"[DeltaCheck] Loading frozen LoRA base from: {self.frozen_lora_base_path}")
                 try:
                     base_data_raw = self._load_raw_checkpoint(self.frozen_lora_base_path)
                     if 'module' in base_data_raw:
@@ -277,7 +277,7 @@ class Checkpointing:
                     del base_data_raw 
                     
                 except Exception as e:
-                    self.logger.warning(f"[DataStates] Failed to load frozen LoRA base: {e}. "
+                    self.logger.warning(f"[DeltaCheck] Failed to load frozen LoRA base: {e}. "
                                         f"Parameters referencing it will fail to load.")
             
             # 检查是否是后续检查点并恢复frozen_param_fragments
@@ -323,16 +323,16 @@ class Checkpointing:
                 # 恢复frozen_param_fragments
                 data['frozen_param_fragments'] = frozen_params
 
-            self.logger.info(f"[DataStates.llm] Loaded checkpoint from {path}.")
+            self.logger.info(f"[DeltaCheck] Loaded checkpoint from {path}.")
             return data
         except Exception as exc:
-            self.logger.error(f"[DataStates.llm][ERROR] Could not load {path}, exception: {exc}")
+            self.logger.error(f"[DeltaCheck][ERROR] Could not load {path}, exception: {exc}")
             sys.exit(-1)
 
     # 只加载当前文件，不递归解析依赖
     def _load_raw_checkpoint(self, path):
         if not os.path.exists(path):
-            raise FileNotFoundError(f"[DataStates] Checkpoint not found at: {path}")
+            raise FileNotFoundError(f"[DeltaCheck] Checkpoint not found at: {path}")
 
         with open(path, 'rb') as f:
             f.seek(0)
@@ -395,7 +395,7 @@ class Checkpointing:
                                 if strict:
                                     raise KeyError(msg)
                                 else:
-                                    self.logger.warning("[DataStates.llm] "+msg+" (skipped)")
+                                    self.logger.warning("[DeltaCheck] "+msg+" (skipped)")
                             continue
                     if isinstance(v, (dict, list)):
                         restore(v)
@@ -407,7 +407,7 @@ class Checkpointing:
 
     def commit(self, tag):
         self.wait()
-        self.logger.info(f"[DataStates.llm] Checkpoint {tag} is ready now!")
+        self.logger.info(f"[DeltaCheck] Checkpoint {tag} is ready now!")
         self.last_ckpt_version += 1
         return True
 
@@ -416,7 +416,7 @@ class Checkpointing:
             t = time.time()
             self.ckpt_engine.wait()
         except Exception as exc:
-            self.logger.error(f"[DataStates.llm][ERROR] From wait, generated exception: {exc}")
+            self.logger.error(f"[DeltaCheck][ERROR] From wait, generated exception: {exc}")
             sys.exit(-1)
         return 
     

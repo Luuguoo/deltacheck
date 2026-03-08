@@ -22,9 +22,9 @@ class DeepSpeedConfig:
                 "pin_host_cache": True
             }
 
-def test_datastates():
+def test_deltachek():
     deepspeed_config = DeepSpeedConfig()
-    print(f"Going to initalize datastates engine...")
+    print(f"Going to initalize deltacheck engine...")
     # 初始化检查点引擎，传入DeepSpeed配置和rank参数
     ckpt_engine = Checkpointing(runtime_config=deepspeed_config, rank=0)
     device = torch.device("cpu")    
@@ -36,9 +36,9 @@ def test_datastates():
     tensor_dtype = torch.float32
     tensor = torch.randn(tensor_shape, dtype=tensor_dtype).to(device)
     
-    model_name = "datastates_test_model"
+    model_name = "deltacheck_test_model"
     np_array = np.random.randn(512).astype(np.float32)
-    ckpt_path = "/dev/shm/datastates-ckpt.pt"
+    ckpt_path = "/dev/shm/deltacheck-ckpt.pt"
     
     ckpt_obj = {
         "tensor1": tensor,
@@ -64,4 +64,4 @@ def test_datastates():
     del ckpt_engine
     
 if __name__ == "__main__":
-    test_datastates()
+    test_deltachek()
