@@ -1,10 +1,8 @@
 from datastates.ckpt.src import handle as datastates_handle
 import torch
-import time
 import sys
 import os
-sys.path.append('/home/whl/project/datastates/datastates/utils')
-from datastates_logger import get_logger
+from ..utils.datastates_logger import get_logger
 
 # CkptEngine 类，用于管理一个 C++ 端实现的检查点引擎
 class CkptEngine:

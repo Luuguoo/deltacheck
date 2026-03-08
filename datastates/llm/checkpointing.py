@@ -9,12 +9,14 @@ import pickle
 import json
 import ctypes
 import numpy as np
-sys.path.append('/home/whl/project/datastates/datastates/ckpt')
-from ckpt_engine import CkptEngine
-sys.path.append('/home/whl/project/datastates/datastates/llm')
-from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
-sys.path.append('/home/whl/project/datastates/datastates/utils')
-from datastates_logger import get_logger
+from ..ckpt.ckpt_engine import CkptEngine
+from .helper import (
+    CKPT_PARSER_THREADS,
+    HOST_CACHE_SIZE,
+    get_checkpoint_version,
+    parse_config,
+)
+from ..utils.datastates_logger import get_logger
 
 SIZE_UINT64 = ctypes.sizeof(ctypes.c_uint64)
 KEY_SEPARATOR = "|"
@@ -44,7 +46,6 @@ class Checkpointing:
     # 后台保存检查点
     def save_background(self, state_dict: Union[dict, OrderedDict], path: str):
         try:
-            from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             
             # 初始化 frozen_lora_base_path 
@@ -242,7 +243,6 @@ class Checkpointing:
     # 加载检查点  
     def load(self, path: str, map_location=None):
         try:
-            from helper import parse_config, get_checkpoint_version, HOST_CACHE_SIZE, CKPT_PARSER_THREADS
             version = get_checkpoint_version(path, self.last_ckpt_version)
             with open(path, 'rb') as f:  # 使用 with 确保文件正确关闭
                 f.seek(0)

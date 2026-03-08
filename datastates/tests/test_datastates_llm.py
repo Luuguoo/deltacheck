@@ -1,7 +1,5 @@
 import torch
-import sys
-sys.path.append('/home/whl/project/datastates/datastates/llm/')
-from checkpointing import Checkpointing
+from datastates.llm.checkpointing import Checkpointing
 import numpy as np
 import time
 

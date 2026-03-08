@@ -1,6 +1,4 @@
-import sys
-sys.path.append('/home/whl/project/datastates')
-from datastates.llm.deepspeed.helper import parse_ds_config, get_ds_checkpoint_version
+from .deepspeed.helper import parse_ds_config, get_ds_checkpoint_version
 
 HOST_CACHE_SIZE="host_cache_size"
 HOST_CACHE_SIZE_DEFAULT=0
@@ -54,4 +52,3 @@ def get_checkpoint_version(ckpt_path, last_version=-1) -> int:
     if IS_DEEPSPEED_ENABLED:
         version = get_ds_checkpoint_version(ckpt_path, last_version)    # 如果启用了DeepSpeed，通过DeepSpeed获取版本号
     return version
-

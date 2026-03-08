@@ -1,1 +1,3 @@
-from .datastates_logger import *
+from .datastates_logger import get_logger
+
+__all__ = ["get_logger"]
