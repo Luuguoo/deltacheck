@@ -1,9 +1,3 @@
-
----
-
-## English README
-
-```md
 # DeltaCheck
 
 An asynchronous checkpointing engine for large language model post-training.
@@ -62,15 +56,16 @@ while preserving model accuracy and recovery correctness.
 ## Install and test
 
 ```bash
-git clone <your-deltacheck-repo>
-cd deltacheck/
+git clone https://gitee.com/iscas-research/deltacheck.git
+cd datastates/
 pip install . -v
 
 # Simple PyTorch test (DeepSpeed not required)
-python deltacheck/tests/test_ckpt_engine.py
+python datastates/tests/test_ckpt_engine.py
 
 # DeepSpeed-style workflow/config test
-python deltacheck/tests/test_deltacheck_llm.py
+python datastates/tests/test_deltacheck_llm.py
+```
 
 ## DeepSpeed integration
 

@@ -50,15 +50,16 @@ DeltaCheck 主要包含两个阶段：
 ## 安装与测试
 
 ```bash
-git clone <your-deltacheck-repo>
-cd deltacheck/
+git clone https://gitee.com/iscas-research/deltacheck.git
+cd datastates/
 pip install . -v
 
 # 简单 PyTorch 场景测试（不依赖 DeepSpeed）
-python deltacheck/tests/test_ckpt_engine.py
+python datastates/tests/test_ckpt_engine.py
 
 # DeepSpeed 风格配置/流程测试
-python deltacheck/tests/test_deltacheck_llm.py
+python datastates/tests/test_deltacheck_llm.py
+```
 
 ## 与 DeepSpeed 的集成
 
